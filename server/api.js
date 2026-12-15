@@ -5,6 +5,7 @@ import {
   createPayment, confirmCard, complete3ds, startMpesa, completeMpesa, getPayment,
   refundPayment, createPayout, availableBalance, pendingBalance, onEvent,
 } from './payments.js';
+import { ledgerRows, ledgerRow, ledgerTotals, paymentsCsv, refundsCsv } from './ledger.js';
 
 export const app = express();
 app.use(express.json({ limit: '200kb' }));
@@ -65,23 +66,23 @@ app.get('/api/products/:id', (req, res) => {
   res.json({ product: productShape(row) });
 });
 
-app.post('/api/checkout', (req, res) => {
-  const { customer = {}, items = [], county = 'Nairobi', address = '', notes = '', method = 'card' } = req.body || {};
+const placeOrder = (payload = {}) => {
+  const { customer = {}, items = [], county = 'Nairobi', address = '', notes = '', method = 'card' } = payload;
   const name = String(customer.name || '').trim();
   const email = String(customer.email || '').trim();
   const phone = String(customer.phone || '').trim();
 
-  if (name.length < 2) return res.status(400).json({ error: 'Enter the recipient’s full name.' });
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
-  if (!/^(\+?254|0)[17]\d{8}$/.test(phone.replace(/\s/g, ''))) return res.status(400).json({ error: 'Enter a valid Kenyan phone number.' });
-  if (!Array.isArray(items) || items.length === 0) return res.status(400).json({ error: 'Your cart is empty.' });
+  if (name.length < 2) return { error: { status: 400, message: 'Enter the recipient’s full name.' } };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: { status: 400, message: 'Enter a valid email address.' } };
+  if (!/^(\+?254|0)[17]\d{8}$/.test(phone.replace(/\s/g, ''))) return { error: { status: 400, message: 'Enter a valid Kenyan phone number.' } };
+  if (!Array.isArray(items) || items.length === 0) return { error: { status: 400, message: 'Your cart is empty.' } };
 
   const lines = [];
   for (const item of items) {
     const product = get('SELECT * FROM products WHERE id = ?', item.id);
     const qty = Math.max(1, Math.min(20, Number(item.qty) || 1));
-    if (!product) return res.status(400).json({ error: 'A product in your cart is no longer available.' });
-    if (product.stock < qty) return res.status(409).json({ error: `${product.name} has only ${product.stock} left in stock.` });
+    if (!product) return { error: { status: 400, message: 'A product in your cart is no longer available.' } };
+    if (product.stock < qty) return { error: { status: 409, message: `${product.name} has only ${product.stock} left in stock.` } };
     lines.push({ product, qty });
   }
 
@@ -108,10 +109,20 @@ app.post('/api/checkout', (req, res) => {
   });
   run('UPDATE orders SET payment_id = ? WHERE id = ?', payment.id, orderId);
 
-  res.status(201).json({
+  return {
     order: { id: orderId, number, subtotal, shipping, total, status: 'pending', county, address, email, phone, customer_name: name },
     payment,
-    client_hint: method === 'mpesa' ? 'Confirm the STK push on your phone.' : 'Enter your card details to complete payment.',
+    method,
+  };
+};
+
+app.post('/api/checkout', (req, res) => {
+  const result = placeOrder(req.body || {});
+  if (result.error) return res.status(result.error.status).json({ error: result.error.message });
+  res.status(201).json({
+    order: result.order,
+    payment: result.payment,
+    client_hint: result.method === 'mpesa' ? 'Confirm the STK push on your phone.' : 'Enter your card details to complete payment.',
   });
 });
 
@@ -381,6 +392,78 @@ app.post('/api/admin/payouts', requireAdmin, (req, res) => {
   res.status(201).json(result);
 });
 
+app.get('/api/admin/ledger', requireAdmin, (req, res) => {
+  const rows = ledgerRows({
+    status: req.query.status,
+    method: req.query.method,
+    q: req.query.q,
+    limit: req.query.limit,
+  });
+  res.json({ rows, totals: ledgerTotals(rows), count: rows.length, server_time: nowIso() });
+});
+
+app.get('/api/admin/ledger/:id', requireAdmin, (req, res) => {
+  const row = ledgerRow(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Payment not found' });
+  res.json({ row });
+});
+
+app.get('/api/admin/export/payments.csv', requireAdmin, (req, res) => {
+  const csv = paymentsCsv({ status: req.query.status, method: req.query.method, q: req.query.q });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="nyumbamart-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(`\uFEFF${csv}`);
+});
+
+app.get('/api/admin/export/refunds.csv', requireAdmin, (req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="nyumbamart-refunds-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(`\uFEFF${refundsCsv()}`);
+});
+
+const SIM_PEOPLE = [
+  ['Wanjiku Kamau', 'wanjiku.kamau@gmail.com'],
+  ['Brian Otieno', 'brian.otieno@gmail.com'],
+  ['Amina Hassan', 'amina.hassan@outlook.com'],
+  ['Peter Mwangi', 'peter.mwangi@gmail.com'],
+  ['Faith Njeri', 'faith.njeri@yahoo.com'],
+  ['Hassan Ali', 'hassan.ali@gmail.com'],
+  ['Grace Achieng', 'grace.achieng@gmail.com'],
+  ['Victor Ochieng', 'victor.ochieng@gmail.com'],
+  ['Mercy Chebet', 'mercy.chebet@gmail.com'],
+  ['Lydia Wambui', 'lydia.wambui@gmail.com'],
+];
+const SIM_COUNTIES = ['Nairobi', 'Kiambu', 'Mombasa', 'Kisumu', 'Nakuru', 'Machakos', 'Eldoret'];
+const SIM_AREAS = ['Kilimani, Wood Ave', 'Westlands, Ring Rd', 'Karen, Ngong Rd', 'Kileleshwa, Ole Dume Rd', 'Lavington, James Gichuru Rd'];
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+
+app.post('/api/admin/simulate-payment', requireAdmin, (req, res) => {
+  const product = get('SELECT * FROM products WHERE stock > 0 ORDER BY RANDOM() LIMIT 1');
+  if (!product) return res.status(409).json({ error: 'No products in stock to sell.' });
+  const [name, email] = pickOne(SIM_PEOPLE);
+  const phone = `07${String(crypto.randomInt(10000000, 99999999))}`;
+  const method = Math.random() < 0.65 ? 'card' : 'mpesa';
+
+  const result = placeOrder({
+    customer: { name, email, phone },
+    items: [{ id: product.id, qty: 1 + Math.floor(Math.random() * 2) }],
+    county: pickOne(SIM_COUNTIES),
+    address: pickOne(SIM_AREAS),
+    method,
+  });
+  if (result.error) return res.status(result.error.status || 400).json({ error: result.error.message });
+
+  if (method === 'card') {
+    const number = Math.random() < 0.9 ? '4242424242424242' : '4000000000000002';
+    confirmCard(result.payment.id, { number, exp_month: 12, exp_year: 2030, cvc: '123' });
+  } else {
+    startMpesa(result.payment.id, phone);
+    completeMpesa(result.payment.id);
+  }
+
+  res.status(201).json({ ok: true, order: result.order, payment: getPayment(result.payment.id) });
+});
+
 app.get('/api/admin/events', requireAdmin, (req, res) => {
   const rows = all('SELECT * FROM events ORDER BY created_at DESC LIMIT 120');
   res.json({ events: rows.map((e) => ({ ...e, payload: JSON.parse(e.payload || '{}') })) });
@@ -402,6 +485,17 @@ app.get('/api/admin/stream', requireAdmin, (req, res) => {
 
 const clients = new Set();
 const subscribe = (fn) => { clients.add(fn); return () => clients.delete(fn); };
-onEvent((event) => { for (const client of clients) { try { client(event); } catch { clients.delete(client); } } });
+let eventSeq = 0;
+const enrichEvent = (event) => {
+  const payload = event.payload || {};
+  const candidate = payload.payment_id || payload.id;
+  const row = typeof candidate === 'string' && candidate.startsWith('pi_') ? ledgerRow(candidate) : null;
+  return { ...event, payload, row, seq: ++eventSeq, ingested_at: nowIso() };
+};
+
+onEvent((event) => {
+  const enriched = enrichEvent(event);
+  for (const client of clients) { try { client(enriched); } catch { clients.delete(client); } }
+});
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

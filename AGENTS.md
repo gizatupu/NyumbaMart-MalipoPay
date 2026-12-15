@@ -32,6 +32,10 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
 - Test cards and M-Pesa simulation live in `server/payments.js` (`TEST_CARDS`).
 - Seeded history uses relative timestamps from "now"; keep new seed rows in the past or
   `timeAgo()` will show "just now" for old events.
+- `server/ledger.js` builds the spreadsheet rows, totals and CSV exports (BOM + formula-injection
+  guard included). `npm run export` writes `exports/*.csv`.
+- SSE payloads are enriched in `api.js` (`enrichEvent`) with the full ledger row so the live
+  spreadsheet can upsert without another request.
 - The storefront uses hash routes: `#/`, `#/checkout`, `#/order/:number`, `#/track`.
   The dashboard uses `#/overview`, `#/payments`, `#/refunds`, `#/payouts`, `#/orders`,
   `#/customers`, `#/developers`.

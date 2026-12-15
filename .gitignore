@@ -4,3 +4,6 @@ data/*.db-*
 .agent_tmp/
 *.log
 .DS_Store
+
+# generated spreadsheets
+exports/

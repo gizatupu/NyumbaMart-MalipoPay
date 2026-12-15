@@ -13,6 +13,7 @@ const state = {
   filters: { paymentStatus: 'all', paymentMethod: 'all', paymentQ: '', orderStatus: 'all', orderQ: '' },
   sse: null,
   drawerPayment: null,
+  ledger: { rows: [], live: true, queue: [], received: 0 },
 };
 
 const GREETING = () => {
@@ -112,6 +113,7 @@ function renderShell() {
         <nav class="nav" id="nav">
           <a href="#/overview" data-route="overview">${icon('chart', 16)} Overview</a>
           <a href="#/payments" data-route="payments">${icon('card', 16)} Payments</a>
+          <a href="#/ledger" data-route="ledger">${icon('grid', 16)} Spreadsheet</a>
           <a href="#/refunds" data-route="refunds">${icon('refund', 16)} Refunds</a>
           <a href="#/payouts" data-route="payouts">${icon('bank', 16)} Payouts</a>
         </nav>
@@ -150,6 +152,7 @@ function renderShell() {
 const TITLES = {
   overview: ['Overview', 'Revenue, refunds and settlement at a glance'],
   payments: ['Payments', 'Every charge, card and M-Pesa, in one ledger'],
+  ledger: ['Live spreadsheet', 'Payment rows as they are ingested, ready to export'],
   refunds: ['Refunds', 'Full and partial refunds issued to customers'],
   payouts: ['Payouts', 'Settlements to the NyumbaMart M-Pesa paybill'],
   orders: ['Orders', 'Fulfilment status for paid and pending orders'],
@@ -177,6 +180,7 @@ async function renderRoute() {
   try {
     if (route === 'overview') await renderOverview();
     if (route === 'payments') await renderPayments();
+    if (route === 'ledger') await renderLedger();
     if (route === 'refunds') await renderRefunds();
     if (route === 'payouts') await renderPayouts();
     if (route === 'orders') await renderOrders();
@@ -628,6 +632,185 @@ curl -X POST ${origin}/api/payments/&lt;id&gt;/confirm-card \\
     </div>`;
 }
 
+/* ------------------------------ live spreadsheet ------------------------------ */
+
+const clock = (iso) => new Date(iso).toLocaleTimeString('en-KE', {
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+});
+
+const instrument = (row) => {
+  if (row.method === 'mpesa') return row.mpesa_receipt || 'STK pending';
+  return [row.card_brand, row.card_last4].filter(Boolean).join(' ') || '—';
+};
+
+const sheetRow = (row, index, isNew = false) => `
+  <tr data-payment="${row.id}" data-idx="${index}" class="${isNew ? 'is-new' : ''}">
+    <td class="sheet-idx">${index + 1}</td>
+    <td class="mono">${clock(row.created_at)}</td>
+    <td class="mono sheet-id" title="${row.id}">${row.id}</td>
+    <td class="mono">${escapeHtml(row.order_number || '—')}</td>
+    <td><div class="cell-main">${escapeHtml(row.customer_name || '—')}</div><div class="cell-sub">${escapeHtml(row.customer_email || '')}</div></td>
+    <td class="mono">${escapeHtml(row.phone || '—')}</td>
+    <td>${escapeHtml(row.county || '—')}</td>
+    <td><span class="pill pill--${row.method === 'mpesa' ? 'green' : 'blue'} pill--plain">${row.method === 'mpesa' ? 'M-Pesa' : 'Card'}</span></td>
+    <td class="mono">${escapeHtml(instrument(row))}</td>
+    <td class="t-right strong">${money(row.amount)}</td>
+    <td class="t-right">${row.refunded_amount ? money(row.refunded_amount) : '—'}</td>
+    <td>${pill(row.status)}</td>
+  </tr>`;
+
+const sheetTotals = (rows) => {
+  const totals = rows.reduce((acc, row) => {
+    acc.amount += row.amount || 0;
+    acc.fee += row.fee || 0;
+    acc.net += row.net || 0;
+    acc.refunded += row.refunded_amount || 0;
+    return acc;
+  }, { amount: 0, fee: 0, net: 0, refunded: 0 });
+  return `<div class="sheet-foot__item"><span>Rows</span><b>${num(rows.length)}</b></div>
+    <div class="sheet-foot__item"><span>Amount</span><b>${money(totals.amount)}</b></div>
+    <div class="sheet-foot__item"><span>Fees</span><b>${money(totals.fee)}</b></div>
+    <div class="sheet-foot__item"><span>Net</span><b>${money(totals.net)}</b></div>
+    <div class="sheet-foot__item"><span>Refunded</span><b>${money(totals.refunded)}</b></div>
+    <div class="sheet-foot__note">${icon('bolt', 13)} Rows arrive from the payment webhook. Export the CSV for Sheets or Excel.</div>`;
+};
+
+async function renderLedger() {
+  const status = state.filters.ledgerStatus || 'all';
+  const method = state.filters.ledgerMethod || 'all';
+  const q = state.filters.ledgerQ || '';
+  const query = new URLSearchParams({ status, method, q, limit: '250' });
+  const res = await api(`/api/admin/ledger?${query}`);
+  state.ledger.rows = res.rows;
+  state.ledger.received = 0;
+  state.ledger.queue = [];
+
+  const content = document.getElementById('content');
+  content.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h2>Payment spreadsheet</h2>
+        <p>Each row is written the moment Malipo Pay captures a charge, refund or failure. Pay in another tab and watch it land.</p>
+      </div>
+      <div class="page-head__right">
+        <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">${icon('external', 14)} Open store</a>
+        <button class="btn btn--ghost btn--sm" data-action="ledger-export">${icon('download', 14)} Payments CSV</button>
+        <button class="btn btn--ghost btn--sm" data-action="ledger-export-refunds">${icon('download', 14)} Refunds CSV</button>
+        <button class="btn btn--sm" data-action="ledger-simulate">${icon('bolt', 14)} Simulate a payment</button>
+      </div>
+    </div>
+
+    <div class="sheet-bar">
+      <div class="field field--search">
+        <input data-filter="ledgerQ" value="${escapeHtml(q)}" placeholder="Filter by payment, order, customer or email…" />
+      </div>
+      <select class="sheet-select" data-filter="ledgerStatus">
+        ${[['all', 'All statuses'], ['captured', 'Captured'], ['succeeded', 'Succeeded'], ['partially_refunded', 'Partially refunded'], ['refunded', 'Refunded'], ['failed', 'Failed'], ['processing', 'Processing'], ['requires_payment_method', 'Unpaid']]
+          .map(([v, l]) => `<option value="${v}" ${status === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select>
+      <select class="sheet-select" data-filter="ledgerMethod">
+        ${[['all', 'All methods'], ['card', 'Card'], ['mpesa', 'M-Pesa']]
+          .map(([v, l]) => `<option value="${v}" ${method === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select>
+      <div class="sheet-meta">
+        <button class="live ${state.ledger.live ? '' : 'is-off'}" id="sheet-live-btn" data-action="ledger-toggle-live">
+          <span class="pulse"></span><span id="sheet-live-label">${state.ledger.live ? 'Live' : 'Paused'}</span>
+        </button>
+        <span id="sheet-count">${num(res.rows.length)} rows</span>
+        <span id="sheet-received">0 updates</span>
+      </div>
+    </div>
+
+    <div class="sheet-card">
+      <div class="sheet-scroll" id="sheet-scroll">
+        <button class="sheet-badge" id="sheet-badge" hidden data-action="ledger-scroll-top">
+          <span id="sheet-badge-count">0</span> new rows · jump to top
+        </button>
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th class="sheet-idx">#</th>
+              <th>Received</th>
+              <th>Payment</th>
+              <th>Order</th>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th>County</th>
+              <th>Method</th>
+              <th>Instrument</th>
+              <th class="t-right">Amount</th>
+              <th class="t-right">Refunded</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="sheet-body">${res.rows.map((row, i) => sheetRow(row, i)).join('')}</tbody>
+        </table>
+      </div>
+      <div class="sheet-foot" id="sheet-foot">${sheetTotals(res.rows)}</div>
+    </div>`;
+
+  document.getElementById('sheet-scroll')?.addEventListener('scroll', (event) => {
+    if (event.target.scrollTop < 40) hideSheetBadge();
+  });
+}
+
+function ingestLedgerEvent(event) {
+  const row = event.row;
+  if (!row) return;
+  if (!document.getElementById('sheet-body')) return;
+  if (!state.ledger.live) {
+    state.ledger.queue.push(row);
+    updateLedgerBadge(state.ledger.queue.length);
+    return;
+  }
+  upsertLedgerRow(row);
+}
+
+function upsertLedgerRow(row) {
+  const tbody = document.getElementById('sheet-body');
+  if (!tbody) return;
+  const existing = tbody.querySelector(`tr[data-payment="${row.id}"]`);
+  if (existing) {
+    existing.outerHTML = sheetRow(row, Number(existing.dataset.idx));
+  } else {
+    state.ledger.rows.unshift(row);
+    tbody.insertAdjacentHTML('afterbegin', sheetRow(row, 0, true));
+    tbody.querySelectorAll('tr').forEach((tr, index) => {
+      tr.dataset.idx = String(index);
+      const cell = tr.querySelector('.sheet-idx');
+      if (cell) cell.textContent = String(index + 1);
+    });
+    state.ledger.received += 1;
+    const count = document.getElementById('sheet-count');
+    if (count) count.textContent = `${num(state.ledger.rows.length)} rows`;
+    const received = document.getElementById('sheet-received');
+    if (received) received.textContent = `${num(state.ledger.received)} updates`;
+    const scroll = document.getElementById('sheet-scroll');
+    if (scroll && scroll.scrollTop > 60) {
+      const badgeCount = Number(document.getElementById('sheet-badge-count')?.textContent || 0) + 1;
+      updateLedgerBadge(badgeCount);
+    } else {
+      hideSheetBadge();
+    }
+  }
+  const foot = document.getElementById('sheet-foot');
+  if (foot) foot.innerHTML = sheetTotals(state.ledger.rows);
+}
+
+function updateLedgerBadge(count) {
+  const badge = document.getElementById('sheet-badge');
+  if (!badge) return;
+  if (!count) { badge.hidden = true; return; }
+  badge.hidden = false;
+  const label = document.getElementById('sheet-badge-count');
+  if (label) label.textContent = String(count);
+}
+
+function hideSheetBadge() {
+  const badge = document.getElementById('sheet-badge');
+  if (badge) badge.hidden = true;
+}
+
 /* ------------------------------ payment drawer ------------------------------ */
 
 async function openPaymentDrawer(id) {
@@ -814,6 +997,7 @@ function connectStream() {
       const feed = document.getElementById('activity-feed');
       if (feed) feed.insertAdjacentHTML('afterbegin', feedItem(parsed));
       setLive(true);
+      if (currentRoute() === 'ledger') ingestLedgerEvent(parsed);
       if (['payment.succeeded', 'charge.refunded', 'payout.paid'].includes(parsed.type)) {
         toast(`${parsed.type.replace('.', ' ')} · ${money(parsed.payload?.amount || 0)}`);
         refreshSoon();
@@ -865,6 +1049,48 @@ document.addEventListener('click', async (event) => {
     return;
   }
   if (action === 'open-payment') { await openPaymentDrawer(target.dataset.id); return; }
+  if (action === 'ledger-export' || action === 'ledger-export-refunds') {
+    const kind = action === 'ledger-export' ? 'payments' : 'refunds';
+    const link = document.createElement('a');
+    link.href = `/api/admin/export/${kind}.csv?token=${encodeURIComponent(token.get())}`;
+    link.download = '';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast(`${kind === 'payments' ? 'Payments' : 'Refunds'} CSV downloading`);
+    return;
+  }
+  if (action === 'ledger-simulate') {
+    target.disabled = true;
+    try {
+      const res = await api('/api/admin/simulate-payment', { method: 'POST' });
+      toast(`Test charge ${money(res.payment.amount)} created — watch the row stream in`);
+    } catch (error) {
+      toast(error.message, 'error');
+    }
+    target.disabled = false;
+    return;
+  }
+  if (action === 'ledger-toggle-live') {
+    state.ledger.live = !state.ledger.live;
+    const label = document.getElementById('sheet-live-label');
+    const button = document.getElementById('sheet-live-btn');
+    if (label) label.textContent = state.ledger.live ? 'Live' : 'Paused';
+    if (button) button.classList.toggle('is-off', !state.ledger.live);
+    if (state.ledger.live) {
+      const queued = state.ledger.queue.splice(0);
+      queued.reverse().forEach((row) => upsertLedgerRow(row));
+      hideSheetBadge();
+    } else {
+      updateLedgerBadge(0);
+    }
+    return;
+  }
+  if (action === 'ledger-scroll-top') {
+    document.getElementById('sheet-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+    hideSheetBadge();
+    return;
+  }
   if (action === 'open-order') { await openOrderDrawer(target.dataset.id); return; }
   if (action === 'close-drawer') {
     if (event.target === target) closeDrawer();
@@ -975,7 +1201,7 @@ document.addEventListener('input', debounce((event) => {
   const key = target.dataset.filter;
   if (!key) return;
   state.filters[key] = target.value;
-  if (currentRoute() !== 'payments' && currentRoute() !== 'orders') return;
+  if (!['payments', 'orders', 'ledger'].includes(currentRoute())) return;
   renderRoute().then(() => {
     const input = document.querySelector(`[data-filter="${key}"]`);
     if (input) {
