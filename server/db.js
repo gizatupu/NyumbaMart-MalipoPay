@@ -15,7 +15,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, brand TEXT, category TEXT, price INTEGER NOT NULL,
     compare_at INTEGER, stock INTEGER NOT NULL, rating REAL, reviews INTEGER, art TEXT, tone TEXT,
-    badge TEXT, description TEXT, specs TEXT, sku TEXT, jumia_url TEXT
+    badge TEXT, description TEXT, specs TEXT, sku TEXT, jumia_url TEXT,
+    image TEXT, image_credit TEXT
   );
   CREATE TABLE IF NOT EXISTS orders (
     id TEXT PRIMARY KEY, number TEXT UNIQUE, customer_name TEXT, email TEXT, phone TEXT,
@@ -24,7 +25,7 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS order_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, product_id TEXT, name TEXT,
-    brand TEXT, price INTEGER, qty INTEGER, art TEXT, tone TEXT
+    brand TEXT, price INTEGER, qty INTEGER, art TEXT, tone TEXT, image TEXT
   );
   CREATE TABLE IF NOT EXISTS payments (
     id TEXT PRIMARY KEY, order_id TEXT, amount INTEGER, fee INTEGER, net INTEGER,
@@ -106,13 +107,33 @@ const id = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 10)}${Da
 
 const seedProducts = () => {
   const insert = db.prepare(`INSERT INTO products
-    (id, name, brand, category, price, compare_at, stock, rating, reviews, art, tone, badge, description, specs, sku, jumia_url)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    (id, name, brand, category, price, compare_at, stock, rating, reviews, art, tone, badge, description, specs, sku, jumia_url, image, image_credit)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const item of products) {
     insert.run(item.id, item.name, item.brand, item.category, item.price * 100, item.compareAt * 100,
       item.stock, item.rating, item.reviews, item.art, item.tone, item.badge || null,
-      item.description, JSON.stringify(item.specs), item.sku, item.jumiaUrl);
+      item.description, JSON.stringify(item.specs), item.sku, item.jumiaUrl,
+      item.image, item.imageCredit ? JSON.stringify(item.imageCredit) : null);
   }
+};
+
+// Older databases predate the image columns; keep them in sync with the catalog.
+export const syncProductImages = () => {
+  const addColumn = (table, column, type) => {
+    const cols = all(`PRAGMA table_info(${table})`).map((c) => c.name);
+    if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  };
+  addColumn('products', 'image', 'TEXT');
+  addColumn('products', 'image_credit', 'TEXT');
+  addColumn('order_items', 'image', 'TEXT');
+
+  for (const item of products) {
+    run('UPDATE products SET image = ?, image_credit = ?, name = ?, description = ?, specs = ? WHERE id = ?',
+      item.image, item.imageCredit ? JSON.stringify(item.imageCredit) : null,
+      item.name, item.description, JSON.stringify(item.specs), item.id);
+  }
+  run(`UPDATE order_items SET image = (SELECT image FROM products WHERE products.id = order_items.product_id)
+       WHERE image IS NULL`);
 };
 
 const addEvent = (type, objectId, payload, at) => {
@@ -126,8 +147,8 @@ const seedHistory = () => {
   const insertOrder = db.prepare(`INSERT INTO orders
     (id, number, customer_name, email, phone, county, address, notes, subtotal, shipping, total, status, payment_id, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`);
-  const insertItem = db.prepare(`INSERT INTO order_items (order_id, product_id, name, brand, price, qty, art, tone)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+  const insertItem = db.prepare(`INSERT INTO order_items (order_id, product_id, name, brand, price, qty, art, tone, image)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   const insertPayment = db.prepare(`INSERT INTO payments
     (id, order_id, amount, fee, net, currency, status, method, card_brand, card_last4, mpesa_phone, mpesa_receipt,
      failure_code, failure_message, customer_name, customer_email, description, created_at, captured_at, refunded_amount, metadata)
@@ -167,7 +188,7 @@ const seedHistory = () => {
       insertOrder.run(orderId, number, name, email, phone, county, address, subtotal, shipping, total,
         status, paymentId, at, at);
       for (const l of lines) {
-        insertItem.run(orderId, l.id, l.name, l.brand, l.price * 100, l.qty, l.art, l.tone);
+        insertItem.run(orderId, l.id, l.name, l.brand, l.price * 100, l.qty, l.art, l.tone, l.image);
       }
       insertPayment.run(paymentId, orderId, total, fee, total - fee, 'succeeded', method,
         method === 'card' ? pick(CARD_BRANDS) : null,

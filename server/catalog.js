@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 // Household catalogue seeded from Jumia.co.ke household listings.
 // Prices are indicative snapshots in Kenyan shillings; each item links back to
 // its Jumia search listing so staff can re-check the live price.
@@ -12,13 +14,25 @@ export const categories = [
   { id: 'storage', name: 'Storage & Home', art: 'box' },
 ];
 
+const productImages = JSON.parse(readFileSync(new URL('./product-images.json', import.meta.url), 'utf8'));
+
 const p = (o) => {
   const parts = o.id.split('-');
   const suffix = parts.find((part) => /^\d/.test(part)) || parts[1] || '';
+  const shot = productImages[o.id];
   return {
   ...o,
   sku: `NYM-${parts[0].toUpperCase()}-${suffix.toUpperCase()}`,
   jumiaUrl: jumia(`${o.brand} ${o.name}`.replace(/\s+/g, ' ')),
+  image: shot?.image || null,
+  imageCredit: shot ? {
+    title: shot.title,
+    creator: shot.creator,
+    license: shot.license,
+    licenseUrl: shot.license_url,
+    source: shot.source,
+    provider: shot.provider || 'Wikimedia Commons',
+  } : null,
   };
 };
 
@@ -137,10 +151,10 @@ export const products = [
     specs: ['5 jars, 500ml–1.5L', 'Borosilicate glass', 'Bamboo lids', 'Airtight seal'],
   }),
   p({
-    id: 'omo-4kg', name: 'Fast Action Washing Powder 4kg', brand: 'Omo', category: 'laundry',
+    id: 'omo-4kg', name: 'Fast Action Liquid Detergent 3L', brand: 'Omo', category: 'laundry',
     price: 1120, compareAt: 1290, stock: 72, rating: 4.7, reviews: 1544, art: 'powder', tone: 'sky',
-    description: 'Tough on stains, gentle on colours. Works in hand wash and front or top load machines.',
-    specs: ['4kg pack', 'Stain lift formula', 'Machine & hand wash', 'Fresh scent'],
+    description: 'Concentrated liquid detergent that lifts stains even in cold water and keeps colours bright wash after wash. The measuring cap doses precisely for hand wash or machine loads.',
+    specs: ['3L bottle', 'Stain lift formula', 'Machine & hand wash', 'Fresh scent'],
   }),
   p({
     id: 'sunlight-dish-3pack', name: 'Dishwashing Liquid 750ml (3 Pack)', brand: 'Sunlight', category: 'cleaning',

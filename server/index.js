@@ -1,13 +1,14 @@
 import path from 'node:path';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { seedIfEmpty } from './db.js';
+import { seedIfEmpty, syncProductImages } from './db.js';
 import { app } from './api.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const port = Number(process.env.PORT || 12000);
 
 seedIfEmpty();
+syncProductImages();
 
 const server = express();
 server.disable('x-powered-by');

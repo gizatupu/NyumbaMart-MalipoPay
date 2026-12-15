@@ -1,4 +1,8 @@
 import { productArt } from './art.js';
+
+const productImage = (p, cls = '') => (p.image
+  ? `<img class="pimg ${cls}" src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" />`
+  : productArt(p.art, p.tone));
 import { money, escapeHtml, api, toast, icon, dateTime, num, statusLabel } from './shared.js';
 
 const view = document.getElementById('view');
@@ -106,7 +110,7 @@ function renderCatalog() {
         <span class="hero__chip">${icon('shield', 14)} Secured by Malipo Pay</span>
         <span class="hero__chip hero__chip--2">${icon('truck', 14)} Delivered tomorrow</span>
         ${heroCards.map((p, i) => `<figure class="hero__card ${['hero__card--big', 'hero__card--a', 'hero__card--b'][i]}">
-            ${productArt(p.art, p.tone, i === 0)}
+            ${productImage(p, i === 0 ? 'pimg--big' : '')}
             <figcaption><b>${escapeHtml(p.name)}</b><span>${money(p.price)}</span></figcaption>
           </figure>`).join('')}
       </div>
@@ -160,13 +164,14 @@ function productCard(p) {
   const low = p.stock > 0 && p.stock <= 8;
   return `<article class="card" data-action="open-product" data-id="${p.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.name)}">
     <div class="card__media">
-      ${productArt(p.art, p.tone)}
+      ${productImage(p)}
       ${p.badge ? `<span class="card__badge">${escapeHtml(p.badge)}</span>` : discount >= 10 ? `<span class="card__badge card__badge--sale">-${discount}%</span>` : ''}
       <button class="card__quick" data-action="add" data-id="${p.id}" aria-label="Add ${escapeHtml(p.name)} to cart">${icon('plus', 17)}</button>
     </div>
     <div class="card__body">
       <span class="card__brand">${escapeHtml(p.brand)}</span>
       <h3 class="card__name">${escapeHtml(p.name)}</h3>
+      <p class="card__desc">${escapeHtml(p.description)}</p>
       <div class="card__rating"><span class="star">${icon('star', 13)}</span> ${p.rating.toFixed(1)} <span style="color:var(--ink-3)">(${num(p.reviews)})</span></div>
       <div class="card__price"><strong>${money(p.price)}</strong>${p.compare_at ? `<s>${money(p.compare_at)}</s>` : ''}</div>
       <div class="card__stock ${low ? 'low' : ''}">${p.stock > 0 ? (low ? `Only ${p.stock} left` : 'In stock') : 'Out of stock'}</div>
@@ -193,7 +198,8 @@ function openProduct(id) {
       <div class="product-modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(p.name)}">
         <div class="product-modal__media">
           <button class="close-btn product-modal__close" data-action="close-modal" aria-label="Close">${icon('close', 18)}</button>
-          ${productArt(p.art, p.tone)}
+          ${productImage(p)}
+          ${p.image_credit ? `<a class="img-credit" href="${p.image_credit.source}" target="_blank" rel="noopener">Photo: ${escapeHtml(p.image_credit.creator)} · ${escapeHtml(p.image_credit.license)}</a>` : ''}
         </div>
         <div class="product-modal__body">
           <span class="card__brand">${escapeHtml(p.brand)} · ${escapeHtml(CATEGORY_LABELS[p.category] || p.category)}</span>
@@ -319,7 +325,7 @@ function renderCart(keepOpen = false) {
           const p = product(item.id);
           if (!p) return '';
           return `<div class="line-item">
-            <div class="line-item__art">${productArt(p.art, p.tone)}</div>
+            <div class="line-item__art">${productImage(p)}</div>
             <div class="line-item__body">
               <b>${escapeHtml(p.name)}</b>
               <div class="line-item__meta">${escapeHtml(p.brand)} · ${money(p.price)} each</div>
@@ -449,7 +455,7 @@ function renderCheckout() {
             ${state.cart.map((item) => {
               const p = product(item.id);
               return `<div class="summary__item">
-                <span class="thumb">${productArt(p.art, p.tone)}</span>
+                <span class="thumb">${productImage(p)}</span>
                 <div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.brand)} · Qty ${item.qty}</small></div>
                 <span class="amt">${money(p.price * item.qty)}</span>
               </div>`;
@@ -785,7 +791,7 @@ async function renderOrder(number) {
         </div>
         <div class="receipt__body">
           ${(receipt.items || []).map((item) => `<div class="receipt__item">
-            <span class="thumb">${productArt(item.art, item.tone)}</span>
+            <span class="thumb">${item.image ? `<img class="pimg" src="${item.image}" alt="${escapeHtml(item.name)}" loading="lazy" />` : productArt(item.art, item.tone)}</span>
             <div><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.brand)} · Qty ${item.qty}</small></div>
             <span class="amt">${money(item.price * item.qty)}</span>
           </div>`).join('')}

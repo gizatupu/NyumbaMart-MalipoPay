@@ -41,5 +41,18 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
   `#/customers`, `#/developers`.
 - Product data is a curated Jumia.co.ke snapshot (scraping is blocked by Cloudflare). Keep the
   `jumia_url` search links intact when editing the catalogue.
+- Product photos: `node scripts/fetch-product-images.mjs [--force] [id ...]` searches Wikimedia
+  Commons via the API and downloads into `public/images/products`; it writes
+  `server/product-images.json` (image path + title, creator, licence, source). Items where search
+  picks a poor photo are curated in `scripts/fetch-manual-images.mjs` (`COMMONS` map by filename,
+  `OFF` map for Open Food Facts packshots) — add an entry there rather than hand-editing the
+  manifest. Wikimedia rate-limits aggressively: keep 2.5s between API calls, and use
+  `Special:FilePath/<file>?width=1000` (direct `/thumb/` URLs 400).
+- `syncProductImages()` in `db.js` runs on boot and copies image, name, description and specs from
+  the catalogue into `products`, so catalogue edits show up without a reseed. `order_items.image`
+  is snapshotted at checkout for receipts.
+- The storefront renders `<img class="pimg">` when `product.image` exists and falls back to
+  `productArt()` otherwise; sizing lives in the "product photography" block at the end of
+  `store.css`.
 - Admin demo credentials: `admin@nyumbamart.co.ke` / `malipo2026` (overridable with
   `ADMIN_EMAIL` / `ADMIN_PASSWORD`).

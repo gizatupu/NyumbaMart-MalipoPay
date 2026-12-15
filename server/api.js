@@ -32,6 +32,8 @@ const productShape = (row) => ({
   specs: row.specs ? JSON.parse(row.specs) : [],
   sku: row.sku,
   jumia_url: row.jumia_url,
+  image: row.image || null,
+  image_credit: row.image_credit ? JSON.parse(row.image_credit) : null,
   in_stock: row.stock > 0,
 });
 
@@ -98,9 +100,10 @@ const placeOrder = (payload = {}) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?, ?)`,
     orderId, number, name, email, phone, county, address, notes, subtotal, shipping, total, at, at);
   for (const l of lines) {
-    run(`INSERT INTO order_items (order_id, product_id, name, brand, price, qty, art, tone)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      orderId, l.product.id, l.product.name, l.product.brand, l.product.price, l.qty, l.product.art, l.product.tone);
+    run(`INSERT INTO order_items (order_id, product_id, name, brand, price, qty, art, tone, image)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      orderId, l.product.id, l.product.name, l.product.brand, l.product.price, l.qty,
+      l.product.art, l.product.tone, l.product.image);
   }
 
   const payment = createPayment({
