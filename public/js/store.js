@@ -12,12 +12,17 @@ const CART_KEY = 'nyumba.cart';
 const CUSTOMER_KEY = 'nyumba.customer';
 
 const CATEGORY_LABELS = {
+  phones: 'Phones & Tablets', 'tv-audio': 'TV & Audio', computing: 'Computing',
+  appliances: 'Small Appliances', power: 'Power & Accessories',
   kitchen: 'Kitchen Appliances', cookware: 'Cookware & Dining', cleaning: 'Cleaning',
   laundry: 'Laundry', bedding: 'Bedding & Bath', storage: 'Storage & Home',
 };
+const CATEGORY_ORDER = Object.keys(CATEGORY_LABELS);
 const CATEGORY_ART = {
   kitchen: ['kettle', 'sage'], cookware: ['pot', 'clay'], cleaning: ['spray', 'sky'],
   laundry: ['basket', 'sand'], bedding: ['bedding', 'rose'], storage: ['box', 'slate'],
+  phones: ['phone', 'sky'], 'tv-audio': ['tv', 'slate'], computing: ['laptop', 'sand'],
+  appliances: ['fan', 'sage'], power: ['powerbank', 'clay'],
 };
 const STATUS_FLOW = ['pending', 'processing', 'packed', 'shipped', 'delivered'];
 
@@ -73,7 +78,7 @@ function updateCartCount() {
 function renderSkeleton() {
   view.innerHTML = `
     <section class="hero"><div class="hero__copy">
-      <span class="eyebrow"><span class="dot"></span> Household essentials · Nairobi</span>
+      <span class="eyebrow"><span class="dot"></span> Home &amp; electronics · Nairobi</span>
       <h1>Everything for the house, <em>delivered</em>.</h1>
       <p class="hero__sub">Loading the shelf…</p>
     </div></section>
@@ -93,15 +98,15 @@ function renderCatalog() {
   view.innerHTML = `
     <section class="hero">
       <div class="hero__copy">
-        <span class="eyebrow"><span class="dot"></span> Household essentials · Nairobi</span>
+        <span class="eyebrow"><span class="dot"></span> Home &amp; electronics · Nairobi</span>
         <h1>Everything for the house, <em>delivered</em>.</h1>
-        <p class="hero__sub">From sufuria sets to spin mops, shop everyday home essentials sourced from Jumia Kenya. Pay with M-Pesa or card, and get refunds handled in minutes.</p>
+        <p class="hero__sub">From sufuria sets to smartphones and smart TVs, shop home and electronics deals sourced from Jumia Kenya. Pay with M-Pesa or card, and get refunds handled in minutes.</p>
         <form class="hero__search" data-action="hero-search">
-          <input id="hero-search" type="search" placeholder="What does the house need?" value="${escapeHtml(state.q)}" aria-label="Search products" />
+          <input id="hero-search" type="search" placeholder="Search phones, TVs, sufuria…" value="${escapeHtml(state.q)}" aria-label="Search products" />
           <button class="btn btn--sm" type="submit" style="padding:0 22px">Search</button>
         </form>
         <div class="hero__stats">
-          <div class="hero__stat"><strong>${state.products.length}</strong><span>household products</span></div>
+          <div class="hero__stat"><strong>${state.products.length}</strong><span>products in stock</span></div>
           <div class="hero__stat"><strong>Same-day</strong><span>Nairobi delivery</span></div>
           <div class="hero__stat"><strong>2.5%</strong><span>gateway fee · no surprises</span></div>
         </div>
@@ -120,7 +125,7 @@ function renderCatalog() {
       <button class="cat ${state.category === 'all' ? 'is-active' : ''}" data-action="category" data-category="all">
         ${icon('box', 16)} All products <small>${state.products.length}</small>
       </button>
-      ${state.categories.map((c) => {
+      ${[...state.categories].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)).map((c) => {
         const [art, tone] = CATEGORY_ART[c.category] || ['box', 'sand'];
         return `<button class="cat ${state.category === c.category ? 'is-active' : ''}" data-action="category" data-category="${c.category}">
           <span class="cat__art">${productArt(art, tone)}</span>${escapeHtml(CATEGORY_LABELS[c.category] || c.category)} <small>${c.count}</small>

@@ -12,6 +12,11 @@ export const categories = [
   { id: 'laundry', name: 'Laundry', art: 'basket' },
   { id: 'bedding', name: 'Bedding & Bath', art: 'bedding' },
   { id: 'storage', name: 'Storage & Home', art: 'box' },
+  { id: 'phones', name: 'Phones & Tablets', art: 'phone' },
+  { id: 'tv-audio', name: 'TV & Audio', art: 'tv' },
+  { id: 'computing', name: 'Computing', art: 'laptop' },
+  { id: 'appliances', name: 'Small Appliances', art: 'fan' },
+  { id: 'power', name: 'Power & Accessories', art: 'powerbank' },
 ];
 
 const productImages = JSON.parse(readFileSync(new URL('./product-images.json', import.meta.url), 'utf8'));
@@ -282,6 +287,211 @@ export const products = [
     price: 850, compareAt: 1100, stock: 73, rating: 4.3, reviews: 407, art: 'cable', tone: 'clay',
     description: 'Three-metre extension with four sockets, a master switch and surge protection for sensitive electronics.',
     specs: ['4 sockets', '3m cable', 'Surge protection', 'Master switch'],
+  }),
+
+  // ---------------------------------------------------------------- electronics
+  p({
+    id: 'samsung-galaxy-a16', name: 'Galaxy A16 128GB', brand: 'Samsung', category: 'phones',
+    price: 21499, compareAt: 24999, stock: 18, rating: 4.5, reviews: 812, art: 'phone', tone: 'sky',
+    badge: 'Best seller',
+    description: 'Slim 6.7-inch AMOLED phone with a 50MP camera, a 5,000mAh battery and four years of Android upgrades. Dual SIM and 128GB of storage handle work chats and photos without a microSD card.',
+    specs: ['6.7" AMOLED 90Hz', '50MP triple camera', '5,000mAh battery', '128GB + 4GB RAM'],
+  }),
+  p({
+    id: 'tecno-spark-30c', name: 'Spark 30C 128GB', brand: 'Tecno', category: 'phones',
+    price: 13999, compareAt: 15999, stock: 42, rating: 4.4, reviews: 1204, art: 'phone', tone: 'sand',
+    badge: 'Deal',
+    description: 'Budget-friendly 6.6-inch phone with a 50MP camera and 18W fast charging. The 128GB of storage leaves room for music, photos and the apps a first smartphone needs.',
+    specs: ['6.6" HD+ 120Hz', '50MP AI camera', '5,000mAh · 18W', '128GB + 4GB RAM'],
+  }),
+  p({
+    id: 'infinix-hot-50i', name: 'Hot 50i 256GB', brand: 'Infinix', category: 'phones',
+    price: 15499, compareAt: 17999, stock: 26, rating: 4.4, reviews: 638, art: 'phone', tone: 'slate',
+    description: 'Big 6.7-inch display and a 5,000mAh battery that lasts a full day of streaming. Ships with 256GB of storage, a 50MP main camera and a side fingerprint reader.',
+    specs: ['6.7" HD+ 120Hz', '50MP camera', '5,000mAh · 18W', '256GB + 6GB RAM'],
+  }),
+  p({
+    id: 'itel-a70', name: 'A70 128GB', brand: 'itel', category: 'phones',
+    price: 9799, compareAt: 11499, stock: 55, rating: 4.2, reviews: 2310, art: 'phone', tone: 'rose',
+    description: 'Affordable Android phone with a 6.6-inch screen, 5,000mAh battery and fingerprint unlock. A dependable first smartphone for calls, WhatsApp and mobile money.',
+    specs: ['6.6" HD+', '5,000mAh battery', '128GB + 3GB RAM', 'Fingerprint unlock'],
+  }),
+  p({
+    id: 'redmi-14c', name: 'Redmi 14C 128GB', brand: 'Xiaomi', category: 'phones',
+    price: 15999, compareAt: 18499, stock: 33, rating: 4.5, reviews: 947, art: 'phone', tone: 'sage',
+    description: 'Large 6.88-inch 120Hz screen with a 50MP camera and a 5,160mAh battery. Supports 18W fast charging and comes with 128GB of storage plus a 33W charger in the box.',
+    specs: ['6.88" 120Hz', '50MP dual camera', '5,160mAh · 18W', '128GB + 6GB RAM'],
+  }),
+  p({
+    id: 'nokia-105', name: '105 Dual SIM Feature Phone', brand: 'Nokia', category: 'phones',
+    price: 2899, compareAt: 3499, stock: 120, rating: 4.3, reviews: 1560, art: 'phone', tone: 'clay',
+    description: 'Rugged feature phone with a torch, FM radio and a battery that runs for days. Dual SIM slots keep a work and a personal line in one pocket.',
+    specs: ['1.8" colour screen', 'FM radio + torch', 'Dual SIM', 'Up to 12 days standby'],
+  }),
+
+  p({
+    id: 'hisense-43a4k', name: '43" A4K Smart TV', brand: 'Hisense', category: 'tv-audio',
+    price: 32999, compareAt: 39999, stock: 15, rating: 4.4, reviews: 612, art: 'tv', tone: 'slate',
+    badge: 'Deal',
+    description: 'Full HD smart TV with VIDAA, Netflix, YouTube and Showmax already installed. Two HDMI ports and a USB port make it easy to add a soundbar, console or flash drive.',
+    specs: ['43" Full HD', 'VIDAA smart OS', '2× HDMI, 1× USB', 'Built-in Wi-Fi'],
+  }),
+  p({
+    id: 'tcl-32s5400', name: '32" S5400 Smart TV', brand: 'TCL', category: 'tv-audio',
+    price: 19999, compareAt: 23999, stock: 28, rating: 4.3, reviews: 884, art: 'tv', tone: 'sky',
+    description: 'Compact HD smart TV running Google TV with Chromecast and voice search. Small enough for a bedsitter wall, bright enough for a sunny sitting room.',
+    specs: ['32" HD', 'Google TV', 'Chromecast built-in', '2× HDMI'],
+  }),
+  p({
+    id: 'samsung-55cu8000', name: '55" CU8000 Crystal UHD TV', brand: 'Samsung', category: 'tv-audio',
+    price: 64999, compareAt: 74999, stock: 8, rating: 4.6, reviews: 233, art: 'tv', tone: 'slate',
+    badge: 'Premium',
+    description: '4K Crystal UHD panel with HDR, Motion Xcelerator and the Tizen smart hub. Three HDMI ports and a slim AirSlim frame keep a wall mount looking tidy.',
+    specs: ['55" 4K UHD', 'HDR10+', 'Tizen smart hub', '3× HDMI'],
+  }),
+  p({
+    id: 'lg-soundbar-s65t', name: 'S65T 3.1ch Soundbar', brand: 'LG', category: 'tv-audio',
+    price: 24999, compareAt: 29999, stock: 12, rating: 4.4, reviews: 158, art: 'speaker', tone: 'slate',
+    description: '3.1-channel soundbar with a wireless subwoofer and 300W of output. Bluetooth and optical inputs pair with most TVs in a couple of minutes.',
+    specs: ['3.1 channels', '300W output', 'Wireless subwoofer', 'Bluetooth + optical'],
+  }),
+  p({
+    id: 'jbl-go4', name: 'Go 4 Portable Bluetooth Speaker', brand: 'JBL', category: 'tv-audio',
+    price: 6499, compareAt: 7999, stock: 46, rating: 4.7, reviews: 1290, art: 'speaker', tone: 'rose',
+    badge: 'Trending',
+    description: 'Pocket-size speaker with JBL Pro Sound, IP67 waterproofing and seven hours of playtime. The strap clips to a bag for trips, picnics and the shower.',
+    specs: ['JBL Pro Sound', 'IP67 waterproof', '7h playtime', 'USB-C charging'],
+  }),
+  p({
+    id: 'oraimo-freepods-4', name: 'FreePods 4 ANC Earbuds', brand: 'Oraimo', category: 'tv-audio',
+    price: 3299, compareAt: 4199, stock: 64, rating: 4.4, reviews: 2040, art: 'headphones', tone: 'sage',
+    description: 'True wireless earbuds with active noise cancellation and 35.5 hours of total playtime with the case. Touch controls, a low-latency game mode and USB-C charging.',
+    specs: ['ANC up to 35dB', '35.5h with case', 'Bluetooth 5.3', 'IPX5 sweat resistant'],
+  }),
+  p({
+    id: 'sony-wh-ch520', name: 'WH-CH520 Wireless Headphones', brand: 'Sony', category: 'tv-audio',
+    price: 7499, compareAt: 8999, stock: 22, rating: 4.6, reviews: 476, art: 'headphones', tone: 'slate',
+    description: 'Lightweight on-ear headphones with 50 hours of battery and multipoint pairing. Three minutes on the charger buys another 90 minutes of playback.',
+    specs: ['50h battery', 'Multipoint Bluetooth', 'On-ear lightweight', 'USB-C quick charge'],
+  }),
+
+  p({
+    id: 'hp-250-g9', name: '250 G9 Core i5 8GB/512GB', brand: 'HP', category: 'computing',
+    price: 62999, compareAt: 69999, stock: 9, rating: 4.5, reviews: 214, art: 'laptop', tone: 'slate',
+    badge: 'Best seller',
+    description: '15.6-inch business laptop with a 12th-gen Core i5, 8GB RAM and a 512GB SSD. Ships with Windows 11 Pro, a full keyboard and a webcam shutter for meetings.',
+    specs: ['Core i5-1235U', '8GB DDR4 · 512GB SSD', '15.6" FHD', 'Windows 11 Pro'],
+  }),
+  p({
+    id: 'lenovo-ideapad-slim3', name: 'IdeaPad Slim 3 Ryzen 5', brand: 'Lenovo', category: 'computing',
+    price: 54999, compareAt: 61999, stock: 11, rating: 4.4, reviews: 187, art: 'laptop', tone: 'sky',
+    description: 'Slim 15.6-inch laptop with a Ryzen 5 processor, 8GB of RAM and a 512GB SSD. It weighs 1.6kg and charges over USB-C, so it travels easily between home and office.',
+    specs: ['Ryzen 5 7520U', '8GB LPDDR5 · 512GB SSD', '15.6" FHD', '1.6kg'],
+  }),
+  p({
+    id: 'asus-vivobook-15', name: 'Vivobook 15 Core i3', brand: 'Asus', category: 'computing',
+    price: 47999, compareAt: 52999, stock: 14, rating: 4.3, reviews: 143, art: 'laptop', tone: 'sand',
+    description: 'Everyday 15.6-inch laptop for browsing, classes and office work. The 512GB SSD boots quickly and the backlit keyboard helps when the power goes out.',
+    specs: ['Core i3-1215U', '8GB RAM · 512GB SSD', '15.6" FHD', 'Backlit keyboard'],
+  }),
+  p({
+    id: 'canon-pixma-g3430', name: 'PIXMA G3430 All-in-One Printer', brand: 'Canon', category: 'computing',
+    price: 27999, compareAt: 31999, stock: 13, rating: 4.4, reviews: 268, art: 'printer', tone: 'clay',
+    description: 'Refillable ink tank printer that prints, scans and copies over Wi-Fi. The bundled ink bottles cover thousands of pages, so the cost per copy stays low.',
+    specs: ['Print/scan/copy', 'Wi-Fi + USB', 'Refillable ink tanks', 'Up to 7,600 pages'],
+  }),
+  p({
+    id: 'epson-l3250', name: 'EcoTank L3250 All-in-One', brand: 'Epson', category: 'computing',
+    price: 29999, compareAt: 34999, stock: 10, rating: 4.5, reviews: 391, art: 'printer', tone: 'sage',
+    description: 'Compact EcoTank printer with Wi-Fi, Epson Smart Panel and spill-free refill bottles. Prints, scans and copies A4 documents, school work and photos.',
+    specs: ['Print/scan/copy', 'Wi-Fi Direct', 'Spill-free refills', 'Up to 4,500 pages'],
+  }),
+  p({
+    id: 'logitech-mk240', name: 'MK240 Wireless Keyboard & Mouse', brand: 'Logitech', category: 'computing',
+    price: 2899, compareAt: 3499, stock: 57, rating: 4.4, reviews: 512, art: 'keyboard', tone: 'sky',
+    description: 'Compact wireless keyboard and mouse combo with a spill-resistant layout. One USB receiver pairs both, and the batteries last up to two years.',
+    specs: ['Keyboard + mouse', '2.4GHz receiver', 'Spill resistant', 'Long battery life'],
+  }),
+  p({
+    id: 'wd-elements-1tb', name: 'Elements 1TB Portable Drive', brand: 'WD', category: 'computing',
+    price: 6999, compareAt: 8299, stock: 34, rating: 4.6, reviews: 705, art: 'drive', tone: 'slate',
+    description: 'Pocket-sized USB 3.0 hard drive for backups, photos and work files. Plug and play with Windows and macOS, with no power adapter needed.',
+    specs: ['1TB capacity', 'USB 3.0', 'Plug and play', '2-year warranty'],
+  }),
+  p({
+    id: 'tplink-archer-c6', name: 'Archer C6 AC1200 Router', brand: 'TP-Link', category: 'computing',
+    price: 4299, compareAt: 5299, stock: 41, rating: 4.5, reviews: 1338, art: 'router', tone: 'sand',
+    description: 'Dual-band Wi-Fi router with four antennas and MU-MIMO for busy homes. Covers a two-bedroom house and keeps up to 30 devices connected.',
+    specs: ['AC1200 dual band', '4 antennas · MU-MIMO', '4× LAN ports', 'App setup'],
+  }),
+
+  p({
+    id: 'ramtons-standing-fan-16', name: '16" Standing Fan', brand: 'Ramtons', category: 'appliances',
+    price: 5499, compareAt: 6499, stock: 27, rating: 4.3, reviews: 421, art: 'fan', tone: 'sky',
+    description: 'Tall pedestal fan with three speeds, oscillation and adjustable height. Moves plenty of air across a sitting room during the hot months.',
+    specs: ['16" blades', '3 speeds + oscillation', 'Adjustable height', 'Low-noise motor'],
+  }),
+  p({
+    id: 'sayona-rechargeable-fan', name: '12" Rechargeable Fan with Light', brand: 'Sayona', category: 'appliances',
+    price: 4299, compareAt: 5199, stock: 38, rating: 4.2, reviews: 967, art: 'fan', tone: 'sage',
+    description: 'Rechargeable fan with a built-in LED lamp and a USB charging point. Keeps running through power cuts for up to eight hours on a full charge.',
+    specs: ['12" blades', '8h battery backup', 'LED lamp', 'USB charging port'],
+  }),
+  p({
+    id: 'vonhotpoint-vacuum', name: '1600W Vacuum Cleaner', brand: 'VonHotpoint', category: 'appliances',
+    price: 9999, compareAt: 12499, stock: 16, rating: 4.3, reviews: 288, art: 'vacuum', tone: 'clay',
+    description: 'Canister vacuum with 1600W of suction and a washable HEPA filter. Comes with floor, crevice and brush tools for carpets, sofas and car seats.',
+    specs: ['1600W motor', '2L dust capacity', 'HEPA filter', '3 attachments'],
+  }),
+  p({
+    id: 'nexus-water-dispenser', name: 'Hot & Cold Water Dispenser', brand: 'Nexus', category: 'appliances',
+    price: 12999, compareAt: 15499, stock: 12, rating: 4.2, reviews: 176, art: 'dispenser', tone: 'sky',
+    description: 'Freestanding dispenser with hot and cold taps and a lower cabinet for the bottle. The hot tap has a child lock and the drip tray lifts out for cleaning.',
+    specs: ['Hot & cold taps', 'Bottle cabinet', 'Child-safe hot tap', '1,000W heating'],
+  }),
+  p({
+    id: 'hisense-split-ac-15', name: '1.5HP Split Air Conditioner', brand: 'Hisense', category: 'appliances',
+    price: 54999, compareAt: 62999, stock: 7, rating: 4.4, reviews: 96, art: 'ac', tone: 'slate',
+    description: 'Energy-efficient 1.5HP inverter unit for bedrooms and sitting rooms. Cools quickly, runs quietly and includes a remote with timer and sleep mode.',
+    specs: ['1.5HP inverter', 'Copper condenser', 'Remote + timer', 'Installation kit included'],
+  }),
+  p({
+    id: 'ramtons-air-cooler', name: '7L Air Cooler', brand: 'Ramtons', category: 'appliances',
+    price: 11499, compareAt: 13999, stock: 14, rating: 4.1, reviews: 152, art: 'fan', tone: 'sand',
+    description: 'Evaporative air cooler with a 7L tank, three speeds and a swing louvre. Uses far less power than an air conditioner and doubles as a fan.',
+    specs: ['7L water tank', '3 speeds', 'Swing louvre', 'Honeycomb pads'],
+  }),
+
+  p({
+    id: 'oraimo-powerbank-20k', name: '20,000mAh Power Bank', brand: 'Oraimo', category: 'power',
+    price: 2999, compareAt: 3699, stock: 72, rating: 4.5, reviews: 3180, art: 'powerbank', tone: 'clay',
+    badge: 'Best seller',
+    description: 'High-capacity power bank that recharges a phone four or five times. Two USB outputs and a USB-C input, with a digital display for the remaining charge.',
+    specs: ['20,000mAh', '2× USB output', 'USB-C input', 'LED charge display'],
+  }),
+  p({
+    id: 'anker-65w-charger', name: '65W GaN Charger', brand: 'Anker', category: 'power',
+    price: 4499, compareAt: 5499, stock: 44, rating: 4.6, reviews: 512, art: 'cable', tone: 'sky',
+    description: 'Compact GaN charger that powers a laptop, tablet and phone from one plug. Two USB-C ports and one USB-A port share 65W intelligently.',
+    specs: ['65W total output', '2× USB-C + 1× USB-A', 'GaN compact design', 'Foldable pins'],
+  }),
+  p({
+    id: 'apc-ups-650', name: 'Back-UPS 650VA', brand: 'APC', category: 'power',
+    price: 9999, compareAt: 11499, stock: 18, rating: 4.5, reviews: 208, art: 'ups', tone: 'slate',
+    description: 'Desktop UPS that keeps a router, TV and laptop alive through short outages. Gives enough time to save work and shut down safely.',
+    specs: ['650VA / 400W', '4× IEC outlets', 'Surge protection', 'USB monitoring'],
+  }),
+  p({
+    id: 'oraimo-usb-c-cable', name: 'USB-C Fast Charging Cable 1.5m', brand: 'Oraimo', category: 'power',
+    price: 799, compareAt: 999, stock: 140, rating: 4.4, reviews: 1620, art: 'cable', tone: 'clay',
+    description: 'Braided USB-C cable rated for 3A fast charging and 480Mbps data transfer. Reinforced connectors survive daily plugging into phones, laptops and power banks.',
+    specs: ['1.5m braided', '3A fast charge', 'USB-C to USB-A', 'Reinforced joints'],
+  }),
+  p({
+    id: 'solar-security-light', name: '100W Solar Security Light', brand: 'Generic', category: 'power',
+    price: 2499, compareAt: 3199, stock: 61, rating: 4.2, reviews: 384, art: 'solar', tone: 'sand',
+    description: 'Motion-sensor flood light with a separate solar panel and a remote control. Runs all night on a full charge and needs no wiring.',
+    specs: ['100W LED', 'Motion sensor', 'Remote control', 'IP65 weatherproof'],
   }),
 ];
 

@@ -417,5 +417,341 @@
     "source": "https://commons.wikimedia.org/wiki/File:EFTA00001716_-_Tall_gray_shelving_unit_holds_clear_plastic_bins_filled_with_toiletries_and_cleaning_supplies_in_a_well-lit_basement_storage_area.jpg",
     "provider": "Wikimedia Commons",
     "curated": true
+  },
+  "samsung-galaxy-a16": {
+    "image": "/images/products/samsung-galaxy-a16.jpg",
+    "title": "Samsung Galaxy A16 5G 2025",
+    "creator": "Captainmorlypogi1959",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=155205459",
+    "query": "Samsung Galaxy A16",
+    "width": 6120,
+    "height": 8160
+  },
+  "infinix-hot-50i": {
+    "image": "/images/products/infinix-hot-50i.jpg",
+    "title": "Infinix HOT 50 4G",
+    "creator": "Meniirtjakarintan",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Infinix_HOT_50_4G.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "itel-a70": {
+    "image": "/images/products/itel-a70.jpg",
+    "title": "Itel A50 rear",
+    "creator": "JGBlue1509",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:Itel_A50_rear.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "redmi-14c": {
+    "image": "/images/products/redmi-14c.jpg",
+    "title": "Xiaomi Redmi Note 7 4 GB Blue",
+    "creator": "Nickispeaki",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Xiaomi_Redmi_Note_7_4_GB_Blue.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "nokia-105": {
+    "image": "/images/products/nokia-105.jpg",
+    "title": "Nokia 105 4G (2021)",
+    "creator": "AnVuong1222004",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=118010579",
+    "query": "Nokia 105",
+    "width": 3024,
+    "height": 4032
+  },
+  "hisense-43a4k": {
+    "image": "/images/products/hisense-43a4k.jpg",
+    "title": "A flat-screen television",
+    "creator": "EvanProdromou",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=90962827",
+    "query": "flat screen television",
+    "width": 4032,
+    "height": 3024
+  },
+  "tcl-32s5400": {
+    "image": "/images/products/tcl-32s5400.jpg",
+    "title": "TCL TVs (2023-06-22)",
+    "creator": "PaulGorduiz106",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:TCL_TVs_(2023-06-22).jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "samsung-55cu8000": {
+    "image": "/images/products/samsung-55cu8000.jpg",
+    "title": "Samsung Smart TV 2012 (E-Series)",
+    "creator": "Dancingpolishcow",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Samsung_Smart_TV_2012_(E-Series).jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "lg-soundbar-s65t": {
+    "image": "/images/products/lg-soundbar-s65t.jpg",
+    "title": "LG LAS260B Soundbar",
+    "creator": "Santeri Viinamäki",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:LG_LAS260B_Soundbar.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "jbl-go4": {
+    "image": "/images/products/jbl-go4.jpg",
+    "title": "JBL Pulse 5 Portable Bluetooth Speaker",
+    "creator": "TaurusEmerald",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=151918087",
+    "query": "JBL portable speaker",
+    "width": 2407,
+    "height": 3450
+  },
+  "oraimo-freepods-4": {
+    "image": "/images/products/oraimo-freepods-4.jpg",
+    "title": "ActiveSound wireless earbuds by Hykker (POJM200483)",
+    "creator": "Warszawska róg Szerokiej w Tomaszowie Mazowieckim, w województwie łódzkim, PL, EU",
+    "license": "Public domain",
+    "license_url": "https://commons.wikimedia.org/wiki/Commons:Licensing",
+    "source": "https://commons.wikimedia.org/wiki/File:ActiveSound_wireless_earbuds_by_Hykker_(POJM200483).jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "sony-wh-ch520": {
+    "image": "/images/products/sony-wh-ch520.jpg",
+    "title": "Sony Headphones (40476165073)",
+    "creator": "Wutthichai Charoenburi from Bangkok",
+    "license": "by",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=153936934",
+    "query": "Sony headphones",
+    "width": 5472,
+    "height": 3648
+  },
+  "hp-250-g9": {
+    "image": "/images/products/hp-250-g9.jpg",
+    "title": "HP Laptop",
+    "creator": "Srini297",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=113356848",
+    "query": "HP laptop",
+    "width": 2927,
+    "height": 1885
+  },
+  "lenovo-ideapad-slim3": {
+    "image": "/images/products/lenovo-ideapad-slim3.jpg",
+    "title": "Lenovo laptop yat",
+    "creator": "QW83",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=84901783",
+    "query": "Lenovo laptop",
+    "width": 3264,
+    "height": 2448
+  },
+  "asus-vivobook-15": {
+    "image": "/images/products/asus-vivobook-15.jpg",
+    "title": "ASUS ZenBook Duo UX481FL",
+    "creator": "KKPCW",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:ASUS_ZenBook_Duo_UX481FL.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "canon-pixma-g3430": {
+    "image": "/images/products/canon-pixma-g3430.jpg",
+    "title": "Canon printer",
+    "creator": "Iyan Adeendren Ayyan",
+    "license": "by",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=151760559",
+    "query": "Canon printer",
+    "width": 3391,
+    "height": 2352
+  },
+  "epson-l3250": {
+    "image": "/images/products/epson-l3250.jpg",
+    "title": "Epson ET-3760 Printer",
+    "creator": "TaurusEmerald",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Epson_ET-3760_Printer.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "logitech-mk240": {
+    "image": "/images/products/logitech-mk240.jpg",
+    "title": "Wireless computer keyboard with mouse an USB receiver",
+    "creator": "Andreas Schwarzkopf",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=79075333",
+    "query": "wireless keyboard mouse",
+    "width": 3792,
+    "height": 2276
+  },
+  "wd-elements-1tb": {
+    "image": "/images/products/wd-elements-1tb.jpg",
+    "title": "Typical External Hard Drive",
+    "creator": "Armchair",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=41999034",
+    "query": "external hard drive",
+    "width": 4320,
+    "height": 3240
+  },
+  "tplink-archer-c6": {
+    "image": "/images/products/tplink-archer-c6.jpg",
+    "title": "Freedom Box Wifi Router",
+    "creator": "Saiphani02",
+    "license": "by",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=153879047",
+    "query": "wifi router",
+    "width": 4000,
+    "height": 6000
+  },
+  "sayona-rechargeable-fan": {
+    "image": "/images/products/sayona-rechargeable-fan.jpg",
+    "title": "Electric fan",
+    "creator": "Garonzi Stefania",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Electric_fan.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "vonhotpoint-vacuum": {
+    "image": "/images/products/vonhotpoint-vacuum.jpg",
+    "title": "Aspirapolvere giallo",
+    "creator": "Air fans",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Aspirapolvere_giallo.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "nexus-water-dispenser": {
+    "image": "/images/products/nexus-water-dispenser.jpg",
+    "title": "Water Dispenser Kaercher WPD",
+    "creator": "WatermanKC",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=83682301",
+    "query": "water dispenser",
+    "width": 3508,
+    "height": 3508
+  },
+  "hisense-split-ac-15": {
+    "image": "/images/products/hisense-split-ac-15.jpg",
+    "title": "Modern split-type air conditioner at a school",
+    "creator": "Curpharar",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=148438392",
+    "query": "split air conditioner",
+    "width": 4000,
+    "height": 3000
+  },
+  "ramtons-air-cooler": {
+    "image": "/images/products/ramtons-air-cooler.jpg",
+    "title": "Hessaire MC92V Evaporative Cooler",
+    "creator": "TaurusEmerald",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Hessaire_MC92V_Evaporative_Cooler.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "oraimo-powerbank-20k": {
+    "image": "/images/products/oraimo-powerbank-20k.jpg",
+    "title": "Power bank",
+    "creator": "Ilya Plekhanov",
+    "license": "by-sa",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=32451433",
+    "query": "power bank",
+    "width": 1800,
+    "height": 1526
+  },
+  "anker-65w-charger": {
+    "image": "/images/products/anker-65w-charger.jpg",
+    "title": "Baseus USB chargers-1",
+    "creator": "Imgrenb",
+    "license": "cc0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=176817218",
+    "query": "USB charger",
+    "width": 4032,
+    "height": 3024
+  },
+  "apc-ups-650": {
+    "image": "/images/products/apc-ups-650.jpg",
+    "title": "UPS - uninterruptible power supply",
+    "creator": "Work With Sounds",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:UPS_-_uninterruptible_power_supply.JPG",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "solar-security-light": {
+    "image": "/images/products/solar-security-light.jpg",
+    "title": "File:Solar garden Lights top.jpg",
+    "creator": "Yousaf465",
+    "license": "by",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=6281683",
+    "query": "solar lamp",
+    "width": 2816,
+    "height": 2112
+  },
+  "tecno-spark-30c": {
+    "image": "/images/products/tecno-spark-30c.jpg",
+    "title": "Tecno Spark 20",
+    "creator": "HOY16",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tecno_Spark_20.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "ramtons-standing-fan-16": {
+    "image": "/images/products/ramtons-standing-fan-16.jpg",
+    "title": "AirKing pedestal fan",
+    "creator": "Arbitrarily0",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:AirKing_pedestal_fan.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
+  },
+  "oraimo-usb-c-cable": {
+    "image": "/images/products/oraimo-usb-c-cable.jpg",
+    "title": "USB-C cable 2017 A",
+    "creator": "Fructibus",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "source": "https://commons.wikimedia.org/wiki/File:USB-C_cable_2017_A.jpg",
+    "provider": "Wikimedia Commons",
+    "curated": true
   }
 }

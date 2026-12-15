@@ -127,6 +127,16 @@ export const syncProductImages = () => {
   addColumn('products', 'image_credit', 'TEXT');
   addColumn('order_items', 'image', 'TEXT');
 
+  // New catalogue entries (e.g. a new department) must land in existing databases too.
+  const insert = db.prepare(`INSERT OR IGNORE INTO products
+    (id, name, brand, category, price, compare_at, stock, rating, reviews, art, tone, badge, description, specs, sku, jumia_url, image, image_credit)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  for (const item of products) {
+    insert.run(item.id, item.name, item.brand, item.category, item.price * 100, item.compareAt * 100,
+      item.stock, item.rating, item.reviews, item.art, item.tone, item.badge || null,
+      item.description, JSON.stringify(item.specs), item.sku, item.jumiaUrl,
+      item.image, item.imageCredit ? JSON.stringify(item.imageCredit) : null);
+  }
   for (const item of products) {
     run('UPDATE products SET image = ?, image_credit = ?, name = ?, description = ?, specs = ? WHERE id = ?',
       item.image, item.imageCredit ? JSON.stringify(item.imageCredit) : null,

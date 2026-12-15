@@ -249,6 +249,120 @@ const renderers = {
     <circle cx="70" cy="59" r="5" fill="${p.bg1}" ${S(p)}/>
     <path d="M82 59h8c6 0 8-6 8-12" ${S(p)}/>
     <path d="M38 74v6M70 74v6" stroke="${p.line}" stroke-width="2" opacity=".4"/>`,
+
+  phone: (p) => `
+    <rect x="40" y="20" width="40" height="80" rx="8" fill="${p.deep}" ${S(p)}/>
+    <rect x="44" y="29" width="32" height="60" rx="3" fill="${p.bg1}" ${S(p)}/>
+    <circle cx="60" cy="94" r="2.2" fill="#fff" opacity=".8"/>
+    <circle cx="52" cy="40" r="4" fill="${p.mid}"/><circle cx="60" cy="40" r="4" fill="${p.mid}"/><circle cx="68" cy="40" r="4" fill="${p.mid}"/>
+    <rect x="49" y="52" width="22" height="3" rx="1.5" fill="${p.line}" opacity=".28"/>
+    <rect x="49" y="60" width="16" height="3" rx="1.5" fill="${p.line}" opacity=".28"/>
+    <rect x="49" y="72" width="22" height="9" rx="2" fill="${p.mid}" opacity=".55"/>`,
+
+  tv: (p) => `
+    <rect x="16" y="30" width="88" height="54" rx="5" fill="${p.deep}" ${S(p)}/>
+    <rect x="21" y="35" width="78" height="44" rx="3" fill="${p.mid}" opacity=".85"/>
+    <path d="M21 79 51 35" stroke="#fff" stroke-width="7" opacity=".16"/>
+    <path d="M52 86h16l4 8H48z" fill="${p.deep}" ${S(p)}/>
+    <path d="M40 98h40" ${S(p)}/>`,
+
+  laptop: (p) => `
+    <rect x="28" y="28" width="64" height="44" rx="4" fill="${p.deep}" ${S(p)}/>
+    <rect x="33" y="33" width="54" height="34" rx="2" fill="${p.bg1}" opacity=".92"/>
+    <path d="M16 78h88l6 10H10z" fill="${p.mid}" ${S(p)}/>
+    <path d="M50 83h20" stroke="${p.line}" stroke-width="2.4" opacity=".45" stroke-linecap="round"/>`,
+
+  headphones: (p) => `
+    <path d="M32 66V54a28 28 0 0 1 56 0v12" ${S(p)}/>
+    <rect x="22" y="62" width="16" height="28" rx="7" fill="${p.mid}" ${S(p)}/>
+    <rect x="82" y="62" width="16" height="28" rx="7" fill="${p.mid}" ${S(p)}/>
+    <path d="M38 82h8M74 82h8" stroke="${p.line}" stroke-width="2" opacity=".4" stroke-linecap="round"/>`,
+
+  speaker: (p) => `
+    <rect x="42" y="18" width="36" height="84" rx="9" fill="${p.deep}" ${S(p)}/>
+    <circle cx="60" cy="44" r="11" fill="${p.bg1}" ${S(p)}/>
+    <circle cx="60" cy="74" r="7" fill="${p.bg1}" ${S(p)}/>
+    <path d="M54 25h12" stroke="#fff" stroke-width="2" opacity=".55" stroke-linecap="round"/>`,
+
+  fan: (p) => `
+    <circle cx="60" cy="44" r="23" fill="${p.mid}" ${S(p)}/>
+    <circle cx="60" cy="44" r="5.5" fill="${p.deep}"/>
+    <path d="M60 44c0-9 6-14 11-14s7 7 2 11M60 44c-9 0-14 6-14 11s7 7 11 2M60 44c0 9-6 14-11 14s-7-7-2-11" ${S(p)}/>
+    <path d="M60 67v18M45 94h30" ${S(p)}/>`,
+
+  vacuum: (p) => `
+    <rect x="20" y="58" width="50" height="30" rx="9" fill="${p.mid}" ${S(p)}/>
+    <circle cx="34" cy="90" r="5" fill="${p.deep}" ${S(p)}/>
+    <circle cx="56" cy="90" r="5" fill="${p.deep}" ${S(p)}/>
+    <path d="M70 64c12-8 14-22 8-32" ${S(p)}/>
+    <path d="M78 32l6 6" ${S(p)}/>
+    <path d="M26 58c3-10 10-16 20-16" ${S(p)}/>`,
+
+  printer: (p) => `
+    <rect x="24" y="54" width="72" height="28" rx="5" fill="${p.mid}" ${S(p)}/>
+    <rect x="38" y="30" width="44" height="24" rx="3" fill="#fff" opacity=".9" ${S(p)}/>
+    <rect x="40" y="66" width="40" height="22" rx="2" fill="#fff" opacity=".85" ${S(p)}/>
+    <path d="M50 76h20" stroke="${p.line}" stroke-width="2" opacity=".4" stroke-linecap="round"/>
+    <circle cx="86" cy="62" r="2.4" fill="${p.deep}"/>`,
+
+  router: (p) => `
+    <rect x="24" y="66" width="72" height="20" rx="7" fill="${p.deep}" ${S(p)}/>
+    <path d="M42 66V46M78 66V46M42 46 34 34M78 46l8-12" ${S(p)}/>
+    <circle cx="38" cy="76" r="2.2" fill="#fff" opacity=".85"/>
+    <circle cx="48" cy="76" r="2.2" fill="#fff" opacity=".5"/>
+    <circle cx="58" cy="76" r="2.2" fill="#fff" opacity=".85"/>`,
+
+  powerbank: (p) => `
+    <rect x="36" y="24" width="48" height="72" rx="9" fill="${p.deep}" ${S(p)}/>
+    <rect x="46" y="44" width="28" height="16" rx="3" fill="${p.bg1}" opacity=".92"/>
+    <path d="M58 47l-6 8h6l-2 6 8-9h-6z" fill="${p.deep}"/>
+    <path d="M52 32h16" stroke="#fff" stroke-width="2" opacity=".5" stroke-linecap="round"/>
+    <path d="M52 84h16" stroke="#fff" stroke-width="2" opacity=".3" stroke-linecap="round"/>`,
+
+  ups: (p) => `
+    <rect x="22" y="44" width="76" height="42" rx="5" fill="${p.mid}" ${S(p)}/>
+    <rect x="30" y="52" width="34" height="16" rx="2" fill="${p.bg1}" opacity=".92"/>
+    <circle cx="82" cy="56" r="4" fill="${p.deep}"/>
+    <path d="M32 78h56" stroke="${p.line}" stroke-width="1.6" opacity=".35"/>
+    <path d="M44 86v6M76 86v6" ${S(p)}/>`,
+
+  solar: (p) => `
+    <rect x="24" y="24" width="56" height="30" rx="3" fill="${p.deep}" ${S(p)}/>
+    <path d="M24 34h56M24 44h56M42 24v30M62 24v30" stroke="#fff" stroke-width="1.3" opacity=".35"/>
+    <path d="M52 54v10" ${S(p)}/>
+    <path d="M36 64h32l7 26H29z" fill="${p.mid}" ${S(p)}/>
+    <path d="M62 72l-4 8h6l-2 6 6-9h-5z" fill="${p.deep}"/>`,
+
+  keyboard: (p) => `
+    <rect x="16" y="46" width="88" height="34" rx="5" fill="${p.mid}" ${S(p)}/>
+    <g fill="${p.deep}" opacity=".7">
+      <rect x="24" y="54" width="8" height="6" rx="1.5"/><rect x="36" y="54" width="8" height="6" rx="1.5"/>
+      <rect x="48" y="54" width="8" height="6" rx="1.5"/><rect x="60" y="54" width="8" height="6" rx="1.5"/>
+      <rect x="72" y="54" width="8" height="6" rx="1.5"/><rect x="84" y="54" width="8" height="6" rx="1.5"/>
+      <rect x="28" y="66" width="60" height="6" rx="1.5"/>
+    </g>
+    <path d="M16 88h88" ${S(p)}/>`,
+
+  drive: (p) => `
+    <rect x="24" y="38" width="72" height="44" rx="6" fill="${p.mid}" ${S(p)}/>
+    <rect x="32" y="46" width="42" height="28" rx="3" fill="#fff" opacity=".55"/>
+    <circle cx="86" cy="52" r="2.4" fill="${p.deep}"/>
+    <path d="M60 82v8" ${S(p)}/>
+    <rect x="46" y="90" width="28" height="6" rx="3" fill="${p.deep}"/>`,
+
+  dispenser: (p) => `
+    <rect x="38" y="24" width="44" height="72" rx="6" fill="${p.mid}" ${S(p)}/>
+    <rect x="46" y="32" width="12" height="18" rx="3" fill="${p.bg1}"/>
+    <rect x="64" y="32" width="12" height="18" rx="3" fill="${p.deep}" opacity=".75"/>
+    <path d="M52 58h16" ${S(p)}/>
+    <rect x="44" y="68" width="32" height="20" rx="3" fill="${p.deep}" opacity=".22"/>
+    <path d="M82 58h8v10" ${S(p)}/>`,
+
+  ac: (p) => `
+    <rect x="16" y="40" width="88" height="30" rx="8" fill="#fff" opacity=".94" ${S(p)}/>
+    <path d="M24 63h72" ${S(p)}/>
+    <path d="M38 70c-4 8-2 14 2 18M56 70c-4 8-2 14 2 18M74 70c-4 8-2 14 2 18" ${S(p)}/>
+    <circle cx="94" cy="49" r="2" fill="${p.deep}"/>`,
 };
 
 const FALLBACK = renderers.box;

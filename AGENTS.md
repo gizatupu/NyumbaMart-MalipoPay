@@ -7,7 +7,7 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
 
 - `npm start` — run the server on `PORT` (default 12000), binds `0.0.0.0`
 - `npm run dev` — same with `node --watch`
-- `npm run reset` — delete `data/nyumba.db*` and reseed (40 products, ~30 days of orders,
+- `npm run reset` — delete `data/nyumba.db*` and reseed (72 products, ~30 days of orders,
   refunds, payouts). Also wipes admin sessions, so log in again afterwards.
 - `node --check public/js/*.js` — the front-end has no bundler; syntax-check files directly.
 
@@ -48,9 +48,12 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
   `OFF` map for Open Food Facts packshots) — add an entry there rather than hand-editing the
   manifest. Wikimedia rate-limits aggressively: keep 2.5s between API calls, and use
   `Special:FilePath/<file>?width=1000` (direct `/thumb/` URLs 400).
-- `syncProductImages()` in `db.js` runs on boot and copies image, name, description and specs from
-  the catalogue into `products`, so catalogue edits show up without a reseed. `order_items.image`
-  is snapshotted at checkout for receipts.
+- `syncProductImages()` in `db.js` runs on boot: it inserts catalogue entries missing from the
+  database and copies image, name, description and specs into existing rows, so catalogue edits
+  show up without a reseed. `order_items.image` is snapshotted at checkout for receipts.
+- Adding a category means editing `categories` in `catalog.js`, adding the label to
+  `CATEGORY_LABELS` and an `[art, tone]` pair to `CATEGORY_ART` in `store.js` (that object's key
+  order also drives the chip order), and adding an icon renderer in `art.js` if the art key is new.
 - The storefront renders `<img class="pimg">` when `product.image` exists and falls back to
   `productArt()` otherwise; sizing lives in the "product photography" block at the end of
   `store.css`.
