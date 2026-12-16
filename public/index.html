@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NyumbaMart — Household essentials for every Kenyan home</title>
+  <meta name="description" content="Shop household essentials sourced from Jumia Kenya. Pay with M-Pesa or card, track your delivery, and get refunds handled by Malipo Pay." />
+  <meta name="theme-color" content="#123b2a" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23123b2a'/%3E%3Cpath d='M16 34 32 20l16 14v14H16z' fill='%23f4d7b0'/%3E%3Cpath d='M27 48V36h10v12' fill='%23123b2a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/store.css" />
+</head>
+<body>
+  <div class="announce">
+    <span><b>Free delivery</b> in Nairobi on orders over KES 5,000</span>
+    <span aria-hidden="true">·</span>
+    <span>Pay with <b>M-Pesa</b> or card — secured by Malipo Pay</span>
+    <a href="/admin">Merchant dashboard</a>
+  </div>
+
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="logo" href="#/" aria-label="NyumbaMart home">
+        <span class="logo__mark">N</span>
+        <span>NyumbaMart<small>Home essentials · Kenya</small></span>
+      </a>
+      <label class="header-search">
+        <span class="sr">Search products</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="header-search" type="search" placeholder="Search kettles, sufuria, mops…" autocomplete="off" />
+        <kbd>/</kbd>
+      </label>
+      <div class="header-actions">
+        <a class="icon-btn" href="#/track">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+          <span class="label">Track order</span>
+        </a>
+        <button class="icon-btn cart-btn" data-action="open-cart" aria-label="Open cart">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span class="label">Cart</span>
+          <span class="cart-btn__count" id="cart-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <div>
+        <div class="logo" style="font-size:20px">
+          <span class="logo__mark" style="width:32px;height:32px;font-size:16px">N</span>
+          <span>NyumbaMart</span>
+        </div>
+        <p>Household essentials for Kenyan homes, delivered from Nairobi. Prices sourced from Jumia.co.ke listings.</p>
+      </div>
+      <div>
+        <h4>Shop</h4>
+        <a href="#/" data-action="category" data-category="kitchen">Kitchen appliances</a>
+        <a href="#/" data-action="category" data-category="cookware">Cookware &amp; dining</a>
+        <a href="#/" data-action="category" data-category="cleaning">Cleaning</a>
+        <a href="#/" data-action="category" data-category="bedding">Bedding &amp; bath</a>
+      </div>
+      <div>
+        <h4>Help</h4>
+        <a href="#/track">Track an order</a>
+        <a href="#/track">Returns &amp; refunds</a>
+        <a href="/admin">Merchant dashboard</a>
+        <a href="/admin#/developers">Payment API</a>
+      </div>
+      <div>
+        <h4>Payment</h4>
+        <p style="font-size:12.5px">Card payments and M-Pesa STK pushes are processed by <b>Malipo Pay</b>, our demo payment platform. No real money moves.</p>
+      </div>
+    </div>
+    <div class="site-footer__base">
+      © 2026 NyumbaMart Ltd · Nairobi, Kenya · Product data referenced from Jumia.co.ke · Demo store, not affiliated with Jumia
+    </div>
+  </footer>
+
+  <div id="cart-root"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="/js/store.js"></script>
+</body>
+</html>

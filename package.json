@@ -1,0 +1,20 @@
+{
+  "name": "nyumba-mart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NyumbaMart - household e-commerce store with the Malipo Pay payment platform",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "reset": "node server/reset.js",
+    "export": "node server/export-cli.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
