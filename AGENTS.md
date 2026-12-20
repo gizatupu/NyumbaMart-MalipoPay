@@ -10,17 +10,25 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
 - `npm run reset` — delete `data/nyumba.db*` and reseed (72 products, ~30 days of orders,
   refunds, payouts). Also wipes admin sessions, so log in again afterwards.
 - `node --check public/js/*.js` — the front-end has no bundler; syntax-check files directly.
+- `npm run fonts` — re-download the self-hosted webfonts into `public/fonts/` (needs network).
+- Paystack mode: `PAYSTACK_SECRET_KEY=... npm start` (see `.env.example`). No key means sandbox.
 
 ## Layout
 
 - `server/index.js` — Express bootstrap and static hosting.
 - `server/api.js` — all REST routes. Admin auth middleware lives here; `sessions` is an in-memory
   Set backed by the `sessions` table.
-- `server/payments.js` — payment state machine, fees, ledger, refunds, payouts, SSE broadcaster.
+- `server/payments.js` — sandbox payment state machine, fees, ledger, refunds, payouts, SSE.
+- `server/providers/paystack.js` — Paystack client (initialize, verify, refund, balance, webhook
+  signature). `server/providers/index.js` selects the provider from the environment at import time.
+- `server/env.js` — tiny `.env` loader; must stay the first import in `server/index.js`.
 - `server/db.js` — schema + deterministic seed (mulberry32, seed 20260114). Amounts are integer
   cents everywhere.
 - `public/js/store.js` / `admin.js` — hash-routed SPAs, no framework, template strings.
 - `public/js/art.js` — per-product SVG illustrations keyed by `art` and `tone`.
+- `public/fonts/` — Bricolage Grotesque (display), Figtree (text), JetBrains Mono (figures) plus
+  `fonts.css`. Design tokens live at the top of `store.css` / `admin.css`; the "Design refresh"
+  block at the end of `store.css` holds the current component styling.
 
 ## Conventions and gotchas
 
@@ -59,3 +67,11 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
   `store.css`.
 - Admin demo credentials: `admin@nyumbamart.co.ke` / `malipo2026` (overridable with
   `ADMIN_EMAIL` / `ADMIN_PASSWORD`).
+- Payment provider: `GET /api/config` exposes `payment.{name,label,mode,hosted_checkout,public_key}`;
+  the storefront keys its UI off `hosted_checkout`. With Paystack, the transaction reference is the
+  order number, so `#/pay/return?reference=NYM-…` can verify without extra state.
+- Webhooks must read the raw body (`express.raw({ type: 'application/json' })` mounted before the
+  JSON parser) — the HMAC is computed over the untouched payload.
+- `migrate()` in `db.js` adds newer payment columns (`provider`, `provider_ref`, `checkout_url`,
+  `access_code`) to existing databases; add new columns there instead of reseeding.
+- Order status: `pending` → `processing` when a payment settles, `failed` when it is declined.

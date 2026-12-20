@@ -7,3 +7,6 @@ data/*.db-*
 
 # generated spreadsheets
 exports/
+
+# local secrets
+.env

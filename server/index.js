@@ -1,12 +1,14 @@
+import './env.js';
 import path from 'node:path';
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { seedIfEmpty, syncProductImages } from './db.js';
+import { seedIfEmpty, syncProductImages, migrate } from './db.js';
 import { app } from './api.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const port = Number(process.env.PORT || 12000);
 
+migrate();
 seedIfEmpty();
 syncProductImages();
 
@@ -31,4 +33,6 @@ server.use((req, res) => res.status(404).sendFile(path.join(root, 'public', 'ind
 server.listen(port, '0.0.0.0', () => {
   console.log(`NyumbaMart running on http://localhost:${port}`);
   console.log(`Malipo Pay dashboard on http://localhost:${port}/admin`);
+  const mode = process.env.PAYSTACK_SECRET_KEY ? 'paystack' : 'sandbox';
+  console.log(`Payments: ${mode === 'paystack' ? 'Paystack' : 'Malipo Pay sandbox (set PAYSTACK_SECRET_KEY to go live)'}`);
 });

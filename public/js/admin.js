@@ -136,7 +136,7 @@ function renderShell() {
             <div class="topbar__sub" id="page-sub">NyumbaMart Ltd · Kenya</div>
           </div>
           <div class="topbar__right">
-            <span class="live" id="live-pill"><span class="pulse"></span> Live</span>
+            <span class="live" id="live-pill"><span class="pulse"></span> Live feed</span>
             <a class="btn btn--ghost btn--sm" href="/" target="_blank" rel="noopener">${icon('external', 14)} Store</a>
           </div>
         </header>
@@ -565,37 +565,74 @@ async function renderPayouts() {
 /* ------------------------------ developers ------------------------------ */
 
 async function renderDevelopers() {
-  const res = await api('/api/admin/events');
+  const [res, provider] = await Promise.all([api('/api/admin/events'), api('/api/admin/provider')]);
   const content = document.getElementById('content');
   const origin = location.origin;
+  const modePill = provider.mode === 'live'
+    ? '<span class="pill pill--green">Live keys</span>'
+    : provider.mode === 'test'
+      ? '<span class="pill pill--amber">Paystack test</span>'
+      : '<span class="pill pill--grey">Sandbox</span>';
+  const tick = (ok) => ok ? '<span class="env-ok">set</span>' : '<span class="env-missing">missing</span>';
+
   content.innerHTML = `
     <div class="page-head">
-      <div><h2>Developers</h2><p>Integrate Malipo Pay into any storefront with the REST API.</p></div>
+      <div><h2>Developers</h2><p>Payment provider, webhook and API reference for this deployment.</p></div>
       <div class="page-head__right"><button class="btn btn--ghost btn--sm" data-action="refresh">${icon('refresh', 14)} Refresh</button></div>
     </div>
+
+    <div class="panel provider-panel">
+      <div class="panel__head">
+        <div><h3>Payment provider</h3><p>${escapeHtml(provider.label)} · ${escapeHtml(provider.currency)}</p></div>
+        ${modePill}
+      </div>
+      <div class="panel__body provider-panel__body">
+        <div class="provider-facts">
+          <div><span>Provider</span><b>${escapeHtml(provider.name)}</b></div>
+          <div><span>Mode</span><b>${escapeHtml(provider.mode)}</b></div>
+          <div><span>Channels</span><b>${provider.channels.map(escapeHtml).join(' · ')}</b></div>
+          <div><span>Public key</span><b class="mono">${provider.public_key ? `${escapeHtml(provider.public_key.slice(0, 12))}…` : '—'}</b></div>
+        </div>
+        <div class="provider-actions">
+          <button class="btn btn--sm" data-action="provider-test">${icon('bolt', 14)} Test connection</button>
+          <span id="provider-test-result" class="provider-test">${provider.configured
+            ? 'Uses your Paystack keys from the environment.'
+            : 'Sandbox mode. The store still works end to end with simulated cards.'}</span>
+        </div>
+        ${provider.configured ? '' : `<div class="alert">${icon('alert', 14)} Add <code class="mono">PAYSTACK_SECRET_KEY</code> and <code class="mono">PAYSTACK_PUBLIC_KEY</code> to <code class="mono">.env</code>, then restart. Checkout switches to Paystack's hosted page automatically.</div>`}
+      </div>
+    </div>
+
     <div class="grid-2--even grid-2">
       <div class="panel">
-        <div class="panel__head"><div><h3>API keys</h3><p>Test mode</p></div><span class="pill pill--green pill--plain">Live</span></div>
+        <div class="panel__head"><div><h3>Connection</h3><p>Where Paystack sends events and returns shoppers</p></div></div>
         <div class="panel__body" style="display:grid;gap:12px">
           <div>
-            <div class="field"><label>Secret key</label></div>
-            <div class="copy-row"><code>sk_test_malipo_nyumba_8f3c91</code><button class="btn btn--ghost btn--sm" data-action="copy" data-copy="sk_test_malipo_nyumba_8f3c91">Copy</button></div>
+            <div class="field"><label>Webhook URL</label></div>
+            <div class="copy-row"><code>${escapeHtml(provider.webhook_url || `${origin}/api/webhooks/paystack`)}</code>
+              <button class="btn btn--ghost btn--sm" data-action="copy" data-copy="${escapeHtml(provider.webhook_url || `${origin}/api/webhooks/paystack`)}">Copy</button></div>
           </div>
           <div>
-            <div class="field"><label>Publishable key</label></div>
-            <div class="copy-row"><code>pk_test_malipo_nyumba_4a7d02</code><button class="btn btn--ghost btn--sm" data-action="copy" data-copy="pk_test_malipo_nyumba_4a7d02">Copy</button></div>
+            <div class="field"><label>Return URL</label></div>
+            <div class="copy-row"><code>${escapeHtml(provider.public_base_url)}/#/pay/return</code>
+              <button class="btn btn--ghost btn--sm" data-action="copy" data-copy="${escapeHtml(provider.public_base_url)}/#/pay/return">Copy</button></div>
           </div>
           <div>
-            <div class="field"><label>Webhook endpoint</label></div>
-            <div class="copy-row"><code>${origin}/api/webhooks/malipo</code><button class="btn btn--ghost btn--sm" data-action="copy" data-copy="${origin}/api/webhooks/malipo">Copy</button></div>
+            <div class="field"><label>Environment</label></div>
+            <ul class="env-list">
+              <li><code class="mono">PAYSTACK_SECRET_KEY</code> ${tick(provider.env.PAYSTACK_SECRET_KEY)}</li>
+              <li><code class="mono">PAYSTACK_PUBLIC_KEY</code> ${tick(provider.env.PAYSTACK_PUBLIC_KEY)}</li>
+              <li><code class="mono">PUBLIC_URL</code> ${tick(Boolean(provider.env.PUBLIC_URL))}</li>
+              <li><code class="mono">PAYSTACK_CHANNELS</code> <b>${escapeHtml(provider.env.PAYSTACK_CHANNELS)}</b></li>
+            </ul>
           </div>
-          <div class="alert">${icon('alert', 14)} Demo keys only. Never use them to move real money.</div>
+          <div class="alert">${icon('shield', 14)} Webhooks are verified with the HMAC SHA-512 signature on the raw body. Refunds issued here call Paystack first, then update the ledger.</div>
         </div>
       </div>
       <div class="panel">
         <div class="panel__head"><div><h3>Create a payment</h3><p>Server-side, idempotent</p></div></div>
         <div class="panel__body">
-          <div class="code-block"><span class="c"># Create an order + payment intent</span>
+          <div class="code-block"><span class="c"># Create an order; returns a hosted checkout URL</span>
 curl -X POST ${origin}/api/checkout \\
   -H <span class="y">"Content-Type: application/json"</span> \\
   -d <span class="y">'{
@@ -607,21 +644,23 @@ curl -X POST ${origin}/api/checkout \\
     "method": "card"
   }'</span>
 
-<span class="c"># Confirm the card payment</span>
-curl -X POST ${origin}/api/payments/&lt;id&gt;/confirm-card \\
-  -H <span class="y">"Content-Type: application/json"</span> \\
-  -d <span class="y">'{"card": {"number": "4242424242424242",
-          "exp_month": 12, "exp_year": 2030, "cvc": "123"}}'</span></div>
-          <p style="font-size:11.5px;color:var(--muted);margin-top:10px">Refunds: <code class="mono">POST /api/admin/payments/:id/refunds</code> with <code class="mono">{ "amount_kes": 500 }</code>.</p>
+<span class="c"># Confirm after the shopper returns</span>
+curl -X POST ${origin}/api/payments/&lt;id&gt;/verify
+
+<span class="c"># Refund (admin token)</span>
+curl -X POST ${origin}/api/admin/payments/&lt;id&gt;/refunds \\
+  -H <span class="y">"Authorization: Bearer $TOKEN"</span> \\
+  -d <span class="y">'{"amount_kes": 500, "reason": "Damaged item"}'</span></div>
         </div>
       </div>
     </div>
+
     <div class="panel" style="overflow:hidden">
-      <div class="panel__head"><div><h3>Recent webhook events</h3><p>Delivered to your endpoint with a signature header</p></div></div>
+      <div class="panel__head"><div><h3>Recent webhook events</h3><p>Signed deliveries recorded against the payment</p></div></div>
       <table>
         <thead><tr><th>Event</th><th>Object</th><th>Payload</th><th>Delivered</th></tr></thead>
         <tbody>
-          ${res.events.map((e) => `<tr>
+          ${res.events.length === 0 ? '<tr><td colspan="4" class="muted">No events yet. They appear as soon as a payment is created or a webhook arrives.</td></tr>' : res.events.map((e) => `<tr>
             <td><span class="pill pill--${e.type.includes('failed') ? 'red' : e.type.includes('refund') ? 'amber' : 'green'} pill--plain">${escapeHtml(e.type)}</span></td>
             <td class="mono">${escapeHtml(e.object_id)}</td>
             <td class="mono" style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(JSON.stringify(e.payload))}</td>
@@ -1041,6 +1080,24 @@ document.addEventListener('click', async (event) => {
     return;
   }
   if (action === 'refresh') { renderRoute(); return; }
+  if (action === 'provider-test') {
+    const out = document.getElementById('provider-test-result');
+    target.disabled = true;
+    if (out) out.textContent = 'Contacting the provider…';
+    try {
+      const res = await api('/api/admin/provider/test', { method: 'POST' });
+      if (out) {
+        out.textContent = res.ok
+          ? `Connected. ${res.balances?.map((b) => `${b.currency} ${money(b.balance)}`).join(' · ') || 'Keys accepted.'}`
+          : res.message;
+        out.className = `provider-test ${res.ok ? 'is-ok' : 'is-bad'}`;
+      }
+    } catch (error) {
+      if (out) { out.textContent = error.message; out.className = 'provider-test is-bad'; }
+    }
+    target.disabled = false;
+    return;
+  }
   if (action === 'go-payments') { location.hash = '#/payments'; return; }
   if (action === 'go-payouts') { location.hash = '#/payouts'; return; }
   if (action === 'scroll-payout-form') {

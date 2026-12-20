@@ -10,6 +10,8 @@ const modalRoot = document.getElementById('modal-root');
 const cartRoot = document.getElementById('cart-root');
 const CART_KEY = 'nyumba.cart';
 const CUSTOMER_KEY = 'nyumba.customer';
+const WISH_KEY = 'nyumba.wishlist';
+const SEEN_KEY = 'nyumba.seen';
 
 const CATEGORY_LABELS = {
   phones: 'Phones & Tablets', 'tv-audio': 'TV & Audio', computing: 'Computing',
@@ -26,15 +28,19 @@ const CATEGORY_ART = {
 };
 const STATUS_FLOW = ['pending', 'processing', 'packed', 'shipped', 'delivered'];
 
-const loadCart = () => {
-  try { return JSON.parse(localStorage.getItem(CART_KEY) || '[]'); } catch { return []; }
+const loadList = (key) => {
+  try { const value = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; }
 };
+const loadCart = () => loadList(CART_KEY);
 const saveCart = () => localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
 
 const state = {
   products: [],
   categories: [],
   cart: loadCart(),
+  wishlist: loadList(WISH_KEY),
+  seen: loadList(SEEN_KEY),
+  config: null,
   q: '',
   category: 'all',
   sort: 'popular',
@@ -71,7 +77,30 @@ function visibleProducts() {
 function updateCartCount() {
   const el = document.getElementById('cart-count');
   if (el) el.textContent = cartCount();
+  const wish = document.getElementById('wish-count');
+  if (wish) {
+    wish.textContent = state.wishlist.length;
+    wish.classList.toggle('is-empty', state.wishlist.length === 0);
+  }
+  document.querySelectorAll('[data-action="wish"]').forEach((btn) => {
+    btn.classList.toggle('is-on', state.wishlist.includes(btn.dataset.id));
+    btn.setAttribute('aria-pressed', state.wishlist.includes(btn.dataset.id));
+  });
 }
+
+const toggleWish = (id) => {
+  const on = state.wishlist.includes(id);
+  state.wishlist = on ? state.wishlist.filter((x) => x !== id) : [...state.wishlist, id];
+  localStorage.setItem(WISH_KEY, JSON.stringify(state.wishlist));
+  updateCartCount();
+  if (location.hash.startsWith('#/saved')) renderSaved();
+  toast(on ? 'Removed from saved items' : 'Saved for later');
+};
+
+const rememberSeen = (id) => {
+  state.seen = [id, ...state.seen.filter((x) => x !== id)].slice(0, 8);
+  localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
+};
 
 /* ------------------------------ catalog ------------------------------ */
 
@@ -112,7 +141,7 @@ function renderCatalog() {
         </div>
       </div>
       <div class="hero__art" aria-hidden="true">
-        <span class="hero__chip">${icon('shield', 14)} Secured by Malipo Pay</span>
+        <span class="hero__chip">${icon('shield', 14)} Secured by ${escapeHtml(providerLabel())}</span>
         <span class="hero__chip hero__chip--2">${icon('truck', 14)} Delivered tomorrow</span>
         ${heroCards.map((p, i) => `<figure class="hero__card ${['hero__card--big', 'hero__card--a', 'hero__card--b'][i]}">
             ${productImage(p, i === 0 ? 'pimg--big' : '')}
@@ -154,7 +183,9 @@ function renderCatalog() {
       <div class="trust__item">${icon('truck', 20)}<div><b>Nairobi same-day</b><span>Order before 2pm, delivered by evening. Free over KES 5,000.</span></div></div>
       <div class="trust__item">${icon('shield', 20)}<div><b>Refunds in minutes</b><span>Damaged or wrong item? Full or partial refund from the dashboard.</span></div></div>
       <div class="trust__item">${icon('phone', 20)}<div><b>M-Pesa or card</b><span>STK push to your phone, or Visa and Mastercard checkout.</span></div></div>
-    </section>`;
+    </section>
+
+    ${recentRail()}`;
   updateCartCount();
 }
 
@@ -172,6 +203,8 @@ function productCard(p) {
       ${productImage(p)}
       ${p.badge ? `<span class="card__badge">${escapeHtml(p.badge)}</span>` : discount >= 10 ? `<span class="card__badge card__badge--sale">-${discount}%</span>` : ''}
       <button class="card__quick" data-action="add" data-id="${p.id}" aria-label="Add ${escapeHtml(p.name)} to cart">${icon('plus', 17)}</button>
+      <button class="card__wish ${state.wishlist.includes(p.id) ? 'is-on' : ''}" data-action="wish" data-id="${p.id}"
+        aria-label="Save ${escapeHtml(p.name)} for later" aria-pressed="${state.wishlist.includes(p.id)}">${icon('heart', 16)}</button>
     </div>
     <div class="card__body">
       <span class="card__brand">${escapeHtml(p.brand)}</span>
@@ -197,6 +230,7 @@ function renderGrid() {
 function openProduct(id) {
   const p = product(id);
   if (!p) return;
+  rememberSeen(id);
   const discount = p.compare_at ? Math.round((1 - p.price / p.compare_at) * 100) : 0;
   modalRoot.innerHTML = `
     <div class="modal-wrap" data-action="close-modal">
@@ -385,7 +419,7 @@ function renderCheckout() {
     <div class="checkout">
       <div class="checkout__head">
         <a class="icon-btn" href="#/" aria-label="Back to shop">${icon('arrow', 16)}</a>
-        <div><h1>Checkout</h1><p>Two minutes to a tidier house. Secure payment by Malipo Pay.</p></div>
+        <div><h1>Checkout</h1><p>Two minutes to a tidier house. Secure payment by ${escapeHtml(providerLabel())}.</p></div>
       </div>
       <form class="checkout__grid" id="checkout-form" novalidate>
         <div>
@@ -406,7 +440,7 @@ function renderCheckout() {
             </div>
           </section>
 
-          <section class="panel">
+          <section class="panel" id="payment-section">
             <div class="panel__head"><span class="panel__num">2</span><h3>Payment</h3></div>
             <div class="pay-tabs">
               <button type="button" class="pay-tab ${state.payMethod === 'card' ? 'is-active' : ''}" data-action="pay-tab" data-method="card">
@@ -450,7 +484,7 @@ function renderCheckout() {
             <button class="btn" type="submit" id="pay-button" style="margin-top:16px">
               ${icon('lock', 16)} Pay ${money(total)} with ${state.payMethod === 'card' ? 'card' : 'M-Pesa'}
             </button>
-            <div class="secure-note">${icon('shield', 13)} 256-bit encryption · Refunds handled by Malipo Pay</div>
+            <div class="secure-note">${icon('shield', 13)} 256-bit encryption · Refunds handled by ${escapeHtml(providerLabel())}</div>
           </section>
         </div>
 
@@ -480,7 +514,41 @@ function renderCheckout() {
   bindCheckout();
 }
 
+const providerLabel = () => state.config?.payment?.label || 'Malipo Pay';
+
+function applyHostedPayment() {
+  const section = document.getElementById('payment-section');
+  if (!section) return;
+  const total = cartSubtotal() + deliveryFee();
+  const payment = state.config.payment;
+  const modeNote = payment.mode === 'live'
+    ? 'Live keys are active: this charges a real card or M-Pesa wallet.'
+    : 'Test keys are active: Paystack test cards only, no real money moves.';
+
+  section.innerHTML = `
+    <div class="panel__head"><span class="panel__num">2</span><h3>Payment</h3></div>
+    <div class="hosted-pay">
+      <div class="hosted-pay__brand">
+        <span class="hosted-pay__mark">${icon('lock', 15)}</span>
+        <b>${escapeHtml(payment.label)}</b>
+        <span class="hosted-pay__tag">Hosted checkout</span>
+      </div>
+      <p>Pressing pay sends you to Paystack to settle <b>${money(total)}</b> with a card, M-Pesa or bank transfer. Card details are entered on Paystack's page — NyumbaMart never stores them.</p>
+      <ul class="hosted-pay__list">
+        <li>${icon('check', 14)} 3-D Secure and the M-Pesa STK push are handled by Paystack</li>
+        <li>${icon('check', 14)} Refunds are sent back through Paystack and land on your statement</li>
+        <li>${icon('check', 14)} ${escapeHtml(modeNote)}</li>
+      </ul>
+    </div>
+    <div class="form-error" id="form-error" role="alert">${icon('alert', 15)}<span id="form-error-text"></span></div>
+    <button class="btn" type="submit" id="pay-button" style="margin-top:16px">
+      ${icon('lock', 16)} Pay ${money(total)} with ${escapeHtml(payment.label)}
+    </button>
+    <div class="secure-note">${icon('shield', 13)} PCI-DSS compliant checkout · webhook-confirmed payments</div>`;
+}
+
 function bindCheckout() {
+  if (state.config?.payment?.hosted_checkout) applyHostedPayment();
   const number = document.getElementById('card-number');
   const exp = document.getElementById('card-exp');
   const cvc = document.getElementById('card-cvc');
@@ -544,7 +612,8 @@ async function submitOrder(event) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email || '')) return showError('Enter a valid email address.');
   if (!/^(\+?254|0)[17]\d{8}$/.test(phone)) return showError('Enter a valid Kenyan phone number, e.g. 0712 345 678.');
   if (!data.address || data.address.trim().length < 4) return showError('Add a delivery address so the rider can find you.');
-  if (state.payMethod === 'card') {
+  const hosted = Boolean(state.config?.payment?.hosted_checkout);
+  if (!hosted && state.payMethod === 'card') {
     const card = readCard();
     if (card.number.replace(/\D/g, '').length < 12) return showError('Enter a valid card number, or use a demo card below.');
     if (!card.exp_month || !card.exp_year) return showError('Enter the card expiry as MM/YY.');
@@ -556,8 +625,9 @@ async function submitOrder(event) {
   }));
 
   const button = document.getElementById('pay-button');
-  if (button) { button.disabled = true; button.textContent = 'Contacting Malipo Pay…'; }
-  showProcessing('Confirming your order', 'Creating a payment intent with Malipo Pay…');
+  const brand = hosted ? providerLabel() : 'Malipo Pay';
+  if (button) { button.disabled = true; button.textContent = `Contacting ${brand}…`; }
+  showProcessing('Confirming your order', `Creating a payment with ${brand}…`);
 
   try {
     let order = state.checkout?.order;
@@ -582,6 +652,15 @@ async function submitOrder(event) {
       payment = res.payment;
     }
     state.checkout = { order, payment };
+
+    if (hosted) {
+      if (!payment.checkout_url) throw new Error('The payment provider did not return a checkout link. Try again.');
+      sessionStorage.setItem('nyumba.pendingOrder', JSON.stringify({
+        paymentId: payment.id, number: order.number, email: order.email,
+      }));
+      window.location.assign(payment.checkout_url);
+      return;
+    }
 
     if (state.payMethod === 'card') await payWithCard(payment.id);
     else await startMpesa(payment.id, data.phone);
@@ -886,6 +965,93 @@ function trackResultHtml(order) {
   </div>`;
 }
 
+/* ------------------------------ saved & recently viewed ------------------------------ */
+
+function renderSaved() {
+  const items = state.wishlist.map(product).filter(Boolean);
+  view.innerHTML = `
+    <div class="page-head">
+      <div>
+        <h1>Saved for later</h1>
+        <p>${items.length ? `${items.length} ${items.length === 1 ? 'item' : 'items'} kept aside. They stay on this device until you remove them.` : 'Tap the heart on any product to keep it here.'}</p>
+      </div>
+      ${items.length ? `<button class="btn btn--ghost btn--sm" data-action="wish-clear">${icon('trash', 14)} Clear list</button>` : ''}
+    </div>
+    ${items.length
+      ? `<div class="grid">${items.map(productCard).join('')}</div>`
+      : `<div class="empty" style="margin-top:40px"><h3>Nothing saved yet</h3>
+          <p>Browse the shelves and tap the heart on anything you are thinking about.</p>
+          <a class="btn btn--sm" href="#/" style="margin:18px auto 0">Browse products</a></div>`}`;
+  updateCartCount();
+}
+
+function recentRail() {
+  const items = state.seen.map(product).filter(Boolean);
+  if (items.length < 2) return '';
+  return `<section class="rail" aria-label="Recently viewed">
+    <div class="rail__head">
+      <h2>Pick up where you left off</h2>
+      <span>Recently viewed</span>
+    </div>
+    <div class="rail__track">
+      ${items.map((p) => `<button class="rail__item" data-action="open-product" data-id="${p.id}">
+        <span class="rail__media">${productImage(p)}</span>
+        <b>${escapeHtml(p.name)}</b>
+        <span class="rail__price">${money(p.price)}</span>
+      </button>`).join('')}
+    </div>
+  </section>`;
+}
+
+/* ------------------------------ provider return ------------------------------ */
+
+function renderPayReturn() {
+  const query = location.hash.includes('?') ? location.hash.slice(location.hash.indexOf('?') + 1) : '';
+  const params = new URLSearchParams(query);
+  const reference = params.get('reference') || params.get('trxref') || '';
+  let pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem('nyumba.pendingOrder') || 'null'); } catch { /* ignore */ }
+
+  const shell = (inner) => `<div class="pay-return"><div class="pay-return__card">${inner}</div></div>`;
+  view.innerHTML = shell(`
+    <span class="pay-return__spinner" aria-hidden="true"></span>
+    <h1>Checking your payment</h1>
+    <p>Confirming ${reference ? `reference <b>${escapeHtml(reference)}</b>` : 'the transaction'} with ${escapeHtml(providerLabel())}…</p>`);
+
+  const failed = (title, message) => {
+    view.innerHTML = shell(`
+      <span class="pay-return__icon pay-return__icon--bad">${icon('alert', 22)}</span>
+      <h1>${escapeHtml(title)}</h1>
+      <p>${message}</p>
+      <div class="pay-return__actions">
+        <a class="btn btn--sm" href="#/checkout">Try payment again</a>
+        <a class="btn btn--ghost btn--sm" href="#/track">Track an order</a>
+      </div>`);
+  };
+
+  if (!pending) {
+    return failed('We lost track of this order',
+      'This browser has no pending order. Use the order number and email on the receipt to track it.');
+  }
+
+  api(`/api/payments/${pending.paymentId}/verify`, { method: 'POST' })
+    .then((res) => {
+      if (res.payment?.status === 'succeeded') {
+        sessionStorage.removeItem('nyumba.pendingOrder');
+        history.replaceState(null, '', `${location.pathname}${location.hash.split('?')[0]}`);
+        state.checkout = { order: { number: pending.number, email: pending.email } };
+        return completeOrder(res.payment);
+      }
+      if (res.payment?.status === 'failed') {
+        return failed('The payment did not go through',
+          escapeHtml(res.payment.failure_message || 'Your bank declined the charge. No money left your account.'));
+      }
+      return failed('Payment still pending',
+        'Paystack has not confirmed the charge yet. If you completed it, it will appear in your account shortly — keep the order number for tracking.');
+    })
+    .catch((error) => failed('We could not confirm the payment', escapeHtml(error.message)));
+}
+
 /* ------------------------------ events ------------------------------ */
 
 function closeModalAndReset() {
@@ -907,6 +1073,23 @@ document.addEventListener('click', async (event) => {
   switch (action) {
     case 'open-product': addProductClick(target); break;
     case 'close-modal': if (event.target === target) closeModalAndReset(); break;
+    case 'wish': {
+      event.stopPropagation();
+      toggleWish(id);
+      break;
+    }
+    case 'wish-move': {
+      addToCart(id, 1);
+      toggleWish(id);
+      break;
+    }
+    case 'wish-clear': {
+      state.wishlist = [];
+      localStorage.setItem(WISH_KEY, '[]');
+      updateCartCount();
+      renderSaved();
+      break;
+    }
     case 'add': {
       event.stopPropagation();
       const qty = target.dataset.qtyFrom === 'modal'
@@ -1031,15 +1214,20 @@ function render() {
   if (hash.startsWith('#/checkout')) return renderCheckout();
   if (hash.startsWith('#/order/')) return renderOrder(hash.split('/')[2]);
   if (hash.startsWith('#/track')) return renderTrack();
+  if (hash.startsWith('#/saved')) return renderSaved();
+  if (hash.startsWith('#/pay/return')) return renderPayReturn();
   return renderCatalog();
 }
 
 (async function init() {
   renderSkeleton();
   try {
-    const [productsRes, categories] = await Promise.all([api('/api/products'), api('/api/categories')]);
+    const [productsRes, categories, config] = await Promise.all([
+      api('/api/products'), api('/api/categories'), api('/api/config').catch(() => null),
+    ]);
     state.products = productsRes.products;
     state.categories = categories;
+    state.config = config;
   } catch (error) {
     state.error = error.message;
   }

@@ -32,11 +32,13 @@ db.exec(`
     currency TEXT DEFAULT 'KES', status TEXT, method TEXT, card_brand TEXT, card_last4 TEXT,
     mpesa_phone TEXT, mpesa_receipt TEXT, failure_code TEXT, failure_message TEXT,
     customer_name TEXT, customer_email TEXT, description TEXT, created_at TEXT, captured_at TEXT,
-    refunded_amount INTEGER DEFAULT 0, metadata TEXT
+    refunded_amount INTEGER DEFAULT 0, metadata TEXT,
+    provider TEXT, provider_ref TEXT, checkout_url TEXT, access_code TEXT
   );
   CREATE TABLE IF NOT EXISTS refunds (
     id TEXT PRIMARY KEY, payment_id TEXT, order_id TEXT, amount INTEGER, reason TEXT,
-    note TEXT, status TEXT, created_by TEXT, created_at TEXT
+    note TEXT, status TEXT, created_by TEXT, created_at TEXT,
+    provider TEXT, provider_ref TEXT
   );
   CREATE TABLE IF NOT EXISTS ledger (
     id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, amount INTEGER, payment_id TEXT,
@@ -117,12 +119,23 @@ const seedProducts = () => {
   }
 };
 
+const addColumn = (table, column, type) => {
+  const cols = all(`PRAGMA table_info(${table})`).map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+};
+
+// Columns introduced after the first release; existing databases pick them up on boot.
+export const migrate = () => {
+  addColumn('payments', 'provider', 'TEXT');
+  addColumn('payments', 'provider_ref', 'TEXT');
+  addColumn('payments', 'checkout_url', 'TEXT');
+  addColumn('payments', 'access_code', 'TEXT');
+  addColumn('refunds', 'provider', 'TEXT');
+  addColumn('refunds', 'provider_ref', 'TEXT');
+};
+
 // Older databases predate the image columns; keep them in sync with the catalog.
 export const syncProductImages = () => {
-  const addColumn = (table, column, type) => {
-    const cols = all(`PRAGMA table_info(${table})`).map((c) => c.name);
-    if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-  };
   addColumn('products', 'image', 'TEXT');
   addColumn('products', 'image_credit', 'TEXT');
   addColumn('order_items', 'image', 'TEXT');

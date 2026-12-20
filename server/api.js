@@ -4,11 +4,88 @@ import { all, get, run, nowIso } from './db.js';
 import {
   createPayment, confirmCard, complete3ds, startMpesa, completeMpesa, getPayment,
   refundPayment, createPayout, availableBalance, pendingBalance, onEvent,
+  finalizeCharge, failCharge, setProviderCheckout, markProviderRefund,
 } from './payments.js';
 import { ledgerRows, ledgerRow, ledgerTotals, paymentsCsv, refundsCsv } from './ledger.js';
+import { provider, providerSummary } from './providers/index.js';
 
 export const app = express();
+app.set('trust proxy', true);
+
+const publicBaseUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+/* --------------------------- provider webhooks ---------------------------
+   Raw body first: the signature is computed over the exact bytes Paystack sent,
+   so this route has to be registered before express.json() sees the request. */
+
+const handlePaystackEvent = (event) => {
+  const data = event?.data || {};
+  const payment = data.reference
+    ? get('SELECT * FROM payments WHERE provider_ref = ? OR id = ?', String(data.reference), String(data.reference))
+    : null;
+  const at = nowIso();
+  run('INSERT INTO events (type, object_id, payload, created_at) VALUES (?, ?, ?, ?)',
+    `webhook.${event?.event || 'unknown'}`, payment?.id || data.reference || 'unknown',
+    JSON.stringify({ provider: 'paystack', event: event?.event, id: data.id, status: data.status, amount: data.amount }), at);
+
+  if (!payment) return;
+
+  if (event.event === 'charge.success') {
+    if (payment.status !== 'succeeded') {
+      const auth = data.authorization || {};
+      run('UPDATE payments SET method = ? WHERE id = ?', data.channel === 'mobile_money' ? 'mpesa' : 'card', payment.id);
+      finalizeCharge(payment.id, {
+        brand: auth.brand || auth.card_type || null,
+        last4: auth.last4 || null,
+        receipt: auth.receipt_number || data.receipt_number || null,
+      });
+    }
+    return;
+  }
+
+  if (event.event === 'charge.failed') {
+    failCharge(payment.id, data.gateway_response?.split(' ')[0]?.toLowerCase() || 'charge_failed',
+      data.gateway_response || 'The payment was declined by the provider.');
+    return;
+  }
+
+  if (event.event?.startsWith('refund.')) {
+    const refund = get('SELECT * FROM refunds WHERE provider_ref = ?', String(data.id));
+    if (refund) {
+      markProviderRefund(refund.id, {
+        providerRef: String(data.id),
+        status: event.event === 'refund.processed' ? 'succeeded' : 'pending',
+      });
+    }
+  }
+};
+
+app.post('/api/webhooks/paystack', express.raw({ type: '*/*' }), (req, res) => {
+  if (!provider) return res.status(503).json({ error: 'Paystack is not configured on this deployment.' });
+  if (!provider.verifySignature(req.body, req.get('x-paystack-signature'))) {
+    return res.status(401).json({ error: 'Invalid webhook signature.' });
+  }
+  let event;
+  try { event = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).json({ error: 'Malformed payload.' }); }
+  res.sendStatus(200);
+  try { handlePaystackEvent(event); } catch (error) { console.error('paystack webhook failed', error); }
+});
+
 app.use(express.json({ limit: '200kb' }));
+
+/* ------------------------------ public config ------------------------------ */
+
+app.get('/api/config', (req, res) => {
+  const summary = providerSummary();
+  res.json({
+    store: { name: 'NyumbaMart', currency: 'KES', free_delivery_from: 5000, nairobi_delivery: 250, upcountry_delivery: 400 },
+    payment: {
+      ...summary,
+      hosted_checkout: Boolean(provider),
+      webhook_url: provider ? `${publicBaseUrl(req)}${summary.webhook_path}` : null,
+    },
+  });
+});
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@nyumbamart.co.ke';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'malipo2026';
@@ -119,17 +196,51 @@ const placeOrder = (payload = {}) => {
   };
 };
 
-app.post('/api/checkout', (req, res) => {
+const startHostedCheckout = async (req, order, payment) => {
+  if (!provider) return null;
+  const init = await provider.initialize({
+    email: order.email,
+    amount: order.total,
+    reference: order.number,
+    callbackUrl: `${publicBaseUrl(req)}/#/pay/return`,
+    metadata: { order_number: order.number, customer: order.customer_name, store: 'NyumbaMart' },
+  });
+  return setProviderCheckout(payment.id, {
+    provider: provider.name,
+    reference: init.reference,
+    checkoutUrl: init.authorization_url,
+    accessCode: init.access_code,
+  });
+};
+
+app.post('/api/checkout', async (req, res) => {
   const result = placeOrder(req.body || {});
   if (result.error) return res.status(result.error.status).json({ error: result.error.message });
+
+  if (provider) {
+    try {
+      const payment = await startHostedCheckout(req, result.order, result.payment);
+      return res.status(201).json({
+        order: result.order, payment, checkout_url: payment.checkout_url,
+        provider: providerSummary(), client_hint: 'Redirecting you to Paystack to pay.',
+      });
+    } catch (error) {
+      return res.status(error.status || 502).json({
+        error: `Paystack could not start the payment: ${error.message}`,
+        code: error.code, order: result.order, payment: result.payment,
+      });
+    }
+  }
+
   res.status(201).json({
     order: result.order,
     payment: result.payment,
+    provider: providerSummary(),
     client_hint: result.method === 'mpesa' ? 'Confirm the STK push on your phone.' : 'Enter your card details to complete payment.',
   });
 });
 
-app.post('/api/orders/:id/payment', (req, res) => {
+app.post('/api/orders/:id/payment', async (req, res) => {
   const order = get('SELECT * FROM orders WHERE id = ?', req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   if (order.status !== 'pending' && order.status !== 'failed') {
@@ -141,7 +252,51 @@ app.post('/api/orders/:id/payment', (req, res) => {
     method: req.body?.method || 'card',
   });
   run(`UPDATE orders SET payment_id = ?, status = 'pending', updated_at = ? WHERE id = ?`, payment.id, nowIso(), order.id);
-  res.status(201).json({ order, payment });
+
+  if (provider) {
+    try {
+      const hosted = await startHostedCheckout(req, order, payment);
+      return res.status(201).json({ order, payment: hosted, checkout_url: hosted.checkout_url, provider: providerSummary() });
+    } catch (error) {
+      return res.status(error.status || 502).json({ error: `Paystack could not start the payment: ${error.message}`, code: error.code });
+    }
+  }
+  res.status(201).json({ order, payment, provider: providerSummary() });
+});
+
+app.post('/api/payments/:id/verify', async (req, res) => {
+  const payment = get('SELECT * FROM payments WHERE id = ?', req.params.id);
+  if (!payment) return res.status(404).json({ error: 'Payment not found' });
+
+  if (!provider || payment.provider !== provider.name) {
+    return res.json({ payment: getPayment(payment.id), verified: false, mode: 'sandbox' });
+  }
+
+  try {
+    const tx = await provider.verify(payment.provider_ref || payment.id);
+    const auth = tx.authorization || {};
+
+    if (tx.status === 'success') {
+      run('UPDATE payments SET method = ? WHERE id = ?', tx.channel === 'mobile_money' ? 'mpesa' : 'card', payment.id);
+      const updated = finalizeCharge(payment.id, {
+        brand: auth.brand || auth.card_type || null,
+        last4: auth.last4 || null,
+        receipt: auth.receipt_number || tx.receipt_number || null,
+      });
+      return res.json({ payment: updated, verified: true, provider: { status: tx.status, channel: tx.channel, gateway: tx.gateway_response } });
+    }
+
+    if (['failed', 'abandoned', 'reversed'].includes(tx.status)) {
+      const failed = failCharge(payment.id,
+        tx.gateway_response?.split(' ')[0]?.toLowerCase() || 'payment_failed',
+        tx.gateway_response || 'The payment did not complete.');
+      return res.json({ payment: failed, verified: true, provider: { status: tx.status, gateway: tx.gateway_response } });
+    }
+
+    return res.json({ payment: getPayment(payment.id), verified: false, provider: { status: tx.status } });
+  } catch (error) {
+    return res.status(error.status || 502).json({ error: error.message, code: error.code });
+  }
 });
 
 const payAction = (fn) => (req, res) => {
@@ -314,12 +469,73 @@ app.get('/api/admin/payments/:id', requireAdmin, (req, res) => {
   res.json({ payment, order: order && { ...order, items }, refunds, events });
 });
 
-app.post('/api/admin/payments/:id/refunds', requireAdmin, (req, res) => {
+app.post('/api/admin/payments/:id/refunds', requireAdmin, async (req, res) => {
   const { amount_kes, reason, note } = req.body || {};
   const amount = amount_kes === undefined || amount_kes === '' || amount_kes === null ? undefined : Math.round(Number(amount_kes) * 100);
-  const result = refundPayment(req.params.id, { amount, reason, note });
+
+  const payment = get('SELECT * FROM payments WHERE id = ?', req.params.id);
+  if (!payment) return res.status(404).json({ error: 'Payment not found' });
+
+  let providerRefund = null;
+  if (provider && payment.provider === provider.name && payment.provider_ref) {
+    const requested = amount ?? (payment.amount - payment.refunded_amount);
+    if (!Number.isFinite(requested) || requested <= 0) {
+      return res.status(400).json({ error: 'Refund amount must be greater than zero.' });
+    }
+    try {
+      providerRefund = await provider.refund({
+        reference: payment.provider_ref,
+        amount: requested,
+        note: note || reason || 'NyumbaMart refund',
+      });
+    } catch (error) {
+      return res.status(error.status || 502).json({
+        error: `Paystack refused the refund: ${error.message}`,
+        code: error.code,
+      });
+    }
+  }
+
+  const result = refundPayment(req.params.id, {
+    amount, reason, note,
+    provider: providerRefund ? provider.name : null,
+    providerRef: providerRefund ? String(providerRefund.id) : null,
+    status: providerRefund && providerRefund.status !== 'processed' ? 'pending' : 'succeeded',
+  });
   if (result.error) return res.status(result.error.status || 400).json({ error: result.error.message });
-  res.status(201).json(result);
+  res.status(201).json({ ...result, provider_refund: providerRefund });
+});
+
+app.get('/api/admin/provider', requireAdmin, (req, res) => {
+  const summary = providerSummary();
+  res.json({
+    ...summary,
+    configured: Boolean(provider),
+    webhook_url: provider ? `${publicBaseUrl(req)}${summary.webhook_path}` : null,
+    public_base_url: publicBaseUrl(req),
+    env: {
+      PAYSTACK_SECRET_KEY: Boolean(process.env.PAYSTACK_SECRET_KEY),
+      PAYSTACK_PUBLIC_KEY: Boolean(process.env.PAYSTACK_PUBLIC_KEY),
+      PAYSTACK_CURRENCY: process.env.PAYSTACK_CURRENCY || 'KES',
+      PAYSTACK_CHANNELS: process.env.PAYSTACK_CHANNELS || 'card,mobile_money',
+      PUBLIC_URL: process.env.PUBLIC_URL || null,
+    },
+  });
+});
+
+app.post('/api/admin/provider/test', requireAdmin, async (req, res) => {
+  if (!provider) {
+    return res.json({
+      ok: false, mode: 'sandbox',
+      message: 'Sandbox mode. Set PAYSTACK_SECRET_KEY (and PAYSTACK_PUBLIC_KEY) to connect Paystack, then restart.',
+    });
+  }
+  try {
+    const balances = await provider.balance();
+    res.json({ ok: true, mode: provider.mode, balances });
+  } catch (error) {
+    res.status(502).json({ ok: false, mode: provider.mode, message: error.message, code: error.code });
+  }
 });
 
 app.get('/api/admin/refunds', requireAdmin, (req, res) => {

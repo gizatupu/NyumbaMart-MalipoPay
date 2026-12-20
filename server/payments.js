@@ -53,10 +53,15 @@ const publicPayment = (payment) => ({
   captured_at: payment.captured_at,
   refunded_amount: payment.refunded_amount,
   card: payment.card_last4 ? { brand: payment.card_brand, last4: payment.card_last4 } : null,
-  mpesa: payment.mpesa_phone ? { phone: payment.mpesa_phone, receipt: payment.mpesa_receipt } : null,
+  mpesa: payment.mpesa_phone || payment.mpesa_receipt
+    ? { phone: payment.mpesa_phone || null, receipt: payment.mpesa_receipt || null }
+    : null,
   failure_code: payment.failure_code,
   failure_message: payment.failure_message,
   order_id: payment.order_id,
+  provider: payment.provider || 'malipo-sandbox',
+  provider_ref: payment.provider_ref || null,
+  checkout_url: payment.checkout_url || null,
 });
 
 export const getPayment = (id) => {
@@ -85,7 +90,7 @@ export const createPayment = ({ orderId, amount, customerName, customerEmail, de
   return publicPayment(get('SELECT * FROM payments WHERE id = ?', payment.id));
 };
 
-const finalizeCharge = (paymentId, extra = {}) => {
+export const finalizeCharge = (paymentId, extra = {}) => {
   const payment = get('SELECT * FROM payments WHERE id = ?', paymentId);
   if (!payment || payment.status === 'succeeded') return publicPayment(payment);
 
@@ -116,7 +121,7 @@ const finalizeCharge = (paymentId, extra = {}) => {
   return publicPayment(updated);
 };
 
-const failCharge = (paymentId, code, message) => {
+export const failCharge = (paymentId, code, message) => {
   const payment = get('SELECT * FROM payments WHERE id = ?', paymentId);
   if (!payment) return null;
   run(`UPDATE payments SET status = 'failed', failure_code = ?, failure_message = ? WHERE id = ?`, code, message, paymentId);
@@ -204,7 +209,10 @@ export const completeMpesa = (paymentId) => {
   return finalizeCharge(paymentId, { receipt });
 };
 
-export const refundPayment = (paymentId, { amount, reason, note, createdBy = 'admin@nyumbamart.co.ke' }) => {
+export const refundPayment = (paymentId, {
+  amount, reason, note, createdBy = 'admin@nyumbamart.co.ke',
+  provider = null, providerRef = null, status = 'succeeded',
+}) => {
   const payment = get('SELECT * FROM payments WHERE id = ?', paymentId);
   if (!payment) return { error: { status: 404, message: 'Payment not found' } };
   if (!['succeeded', 'partially_refunded'].includes(payment.status)) {
@@ -223,9 +231,10 @@ export const refundPayment = (paymentId, { amount, reason, note, createdBy = 'ad
   const at = nowIso();
   const refunded = payment.refunded_amount + value;
   const full = refunded >= payment.amount;
-  run(`INSERT INTO refunds (id, payment_id, order_id, amount, reason, note, status, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'succeeded', ?, ?)`,
-    refundId, paymentId, payment.order_id, value, reason || 'Customer request', note || '', createdBy, at);
+  run(`INSERT INTO refunds (id, payment_id, order_id, amount, reason, note, status, created_by, created_at, provider, provider_ref)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    refundId, paymentId, payment.order_id, value, reason || 'Customer request', note || '', status, createdBy, at,
+    provider, providerRef);
   run('UPDATE payments SET refunded_amount = ?, status = ? WHERE id = ?',
     refunded, full ? 'refunded' : 'partially_refunded', paymentId);
   run('INSERT INTO ledger (type, amount, payment_id, refund_id, description, created_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -245,12 +254,25 @@ export const refundPayment = (paymentId, { amount, reason, note, createdBy = 'ad
 
   emit('charge.refunded', paymentId, {
     id: refundId, payment_id: paymentId, amount: value, reason: reason || 'Customer request',
-    status: 'succeeded', refunded_total: refunded, full,
+    status, refunded_total: refunded, full,
   });
   return {
     refund: get('SELECT * FROM refunds WHERE id = ?', refundId),
     payment: publicPayment(get('SELECT * FROM payments WHERE id = ?', paymentId)),
   };
+};
+
+export const setProviderCheckout = (paymentId, { provider, reference, checkoutUrl, accessCode }) => {
+  run(`UPDATE payments SET provider = ?, provider_ref = ?, checkout_url = ?, access_code = ?,
+        status = 'requires_action' WHERE id = ?`,
+    provider, reference, checkoutUrl, accessCode, paymentId);
+  emit('payment.checkout_created', paymentId, { id: paymentId, provider, checkout_url: checkoutUrl, status: 'requires_action' });
+  return getPayment(paymentId);
+};
+
+export const markProviderRefund = (refundId, { providerRef, status }) => {
+  run('UPDATE refunds SET provider_ref = ?, status = ? WHERE id = ?', providerRef, status, refundId);
+  return get('SELECT * FROM refunds WHERE id = ?', refundId);
 };
 
 export const availableBalance = () => {

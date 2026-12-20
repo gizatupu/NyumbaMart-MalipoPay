@@ -1,10 +1,13 @@
 # NyumbaMart + Malipo Pay
 
-A working household-goods store for Kenya with its own payment processor. Customers browse a
-Jumia-sourced catalogue, pay by card or M-Pesa STK push, and track delivery. The merchant gets a
-full payments console: revenue, refunds, payouts, orders, customers and a live webhook feed.
+A working household-goods store for Kenya with a real payment integration. Customers browse a
+Jumia-sourced catalogue, pay by card or M-Pesa, and track delivery. The merchant gets a full
+payments console: revenue, refunds, payouts, orders, customers and a live webhook feed.
 
-Everything runs locally with one command. No real money moves and no card data is stored.
+Payments run through **Paystack** when you add API keys: checkout redirects to Paystack's hosted
+page, payments are confirmed by signed webhooks, and refunds are issued through the Paystack API.
+Without keys the store falls back to the built-in **Malipo Pay sandbox**, so the whole flow works
+offline with simulated cards. Card data is never stored.
 
 ```
 npm install
@@ -18,6 +21,39 @@ npm start
 The database is created and seeded on first start (72 products, 30 days of trading history,
 refunds and payouts). To start over: `npm run reset`.
 
+## Payment provider
+
+Checkout uses Paystack's hosted page — cards, M-Pesa and bank transfers in KES. The switch is the
+presence of a secret key:
+
+```bash
+cp .env.example .env
+# Paystack dashboard -> Settings -> API Keys & Webhooks
+PAYSTACK_SECRET_KEY=sk_test_...
+PAYSTACK_PUBLIC_KEY=pk_test_...
+PAYSTACK_CURRENCY=KES
+PAYSTACK_CHANNELS=card,mobile_money
+PUBLIC_URL=https://your-host        # optional; derived from the request otherwise
+npm start
+```
+
+- `server/providers/paystack.js` is the API client (initialize, verify, refund, balance, HMAC
+  signature check). `server/providers/index.js` picks the provider at boot; no key means sandbox.
+- `POST /api/checkout` creates the order, then initialises a Paystack transaction whose reference
+  is the order number. The API returns `checkout_url` and the storefront redirects the shopper.
+- On return, `#/pay/return?reference=…` calls `POST /api/payments/:id/verify`, which verifies the
+  transaction with Paystack before the receipt is shown.
+- `POST /api/webhooks/paystack` verifies `x-paystack-signature` against the raw body, then settles
+  `charge.success` / `charge.failed` and refund events. Point the Paystack dashboard at
+  `https://your-host/api/webhooks/paystack`.
+- Refunds in the dashboard call Paystack first, store the provider refund id, and only then update
+  the ledger. A provider rejection is surfaced to the operator instead of being faked.
+- **Developers** in the dashboard shows the live mode, masked keys, webhook/return URLs, an
+  environment checklist and a **Test connection** button that calls `/balance`.
+
+The built-in sandbox (`server/payments.js`) remains for demos: no keys, no network, simulated
+cards, 3-D Secure and M-Pesa STK prompts.
+
 ## What you can do
 
 ### Storefront
@@ -27,8 +63,11 @@ refunds and payouts). To start over: `npm run reset`.
 - Product detail modal with specs, quantity picker and a link back to the matching Jumia.co.ke
   listing.
 - Persistent cart (localStorage) with free-delivery progress, quantity controls and totals.
+- Saved items: a heart on every card (and the header) keeps a wishlist on the device.
+- Recently viewed rail on the home page, so a browsing session survives a reload.
 - Checkout with Kenyan phone/address validation, VAT line and an order summary.
-- Card payments: live card preview, Luhn and expiry validation, 3-D Secure challenge, declines.
+- Hosted Paystack checkout when keys are configured; otherwise a card form with live preview,
+  Luhn/expiry validation, a 3-D Secure challenge and realistic declines.
 - M-Pesa: STK push simulation on a phone mock-up, PIN entry, Safaricom-style receipt code.
 - Receipt page (printable) and public order tracking timeline by order number + email.
 
@@ -47,10 +86,13 @@ refunds and payouts). To start over: `npm run reset`.
 - **Customers** — lifetime spend, payment counts and refunds per customer.
 - **Payouts** — available balance, daily 18:00 EAT settlement, manual payout to the M-Pesa
   paybill, and payout history.
-- **Developers** — API keys, webhook endpoint, event log and a curl example.
+- **Developers** — payment provider status and mode, masked keys, webhook and return URLs, an
+  environment checklist, a connection test, event log and curl examples.
 - Live updates over Server-Sent Events: new payments and refunds appear without a refresh.
 
-## Demo cards
+## Sandbox cards
+
+Used only when no Paystack key is configured. With keys, Paystack's own test cards apply.
 
 | Card number          | Result                                   |
 | -------------------- | ---------------------------------------- |
@@ -77,9 +119,11 @@ M-Pesa uses any valid Safaricom number (e.g. `0712 345 678`); the STK prompt is 
 ```
 server/
   index.js      HTTP server, static files, bootstrap
-  api.js        REST API (storefront + admin), auth, metrics, SSE
-  payments.js   Malipo Pay engine: intents, cards, 3DS, M-Pesa, refunds, ledger, payouts
-  db.js         node:sqlite schema, seeding, fee rules
+  env.js        minimal .env loader (runs before provider detection)
+  api.js        REST API (storefront + admin), auth, metrics, SSE, webhooks
+  payments.js   Sandbox engine: intents, cards, 3DS, M-Pesa, refunds, ledger, payouts
+  providers/    Payment providers: paystack.js (API client) + index.js (selection)
+  db.js         node:sqlite schema, seeding, fee rules, migrations
   catalog.js    Household catalogue sourced from Jumia.co.ke listings
   product-images.json  Photo manifest (file, title, creator, licence, source)
   reset.js      Recreate and reseed the database
@@ -87,10 +131,15 @@ public/
   index.html    Storefront shell
   admin.html    Dashboard shell
   css/          store.css, admin.css
+  fonts/        Self-hosted Bricolage Grotesque, Figtree, JetBrains Mono
   js/           store.js, admin.js, shared.js, art.js (SVG fallback illustrations)
   images/products/  Product photography (Commons + Open Food Facts)
 data/           nyumba.db (SQLite, git-ignored)
 ```
+
+Typography is self-hosted (no third-party font request on first paint): Bricolage Grotesque for
+display type, Figtree for body copy, JetBrains Mono for figures and codes. Re-download with
+`npm run fonts` (writes `public/fonts/`).
 
 Stack: Node 24, Express 4, built-in `node:sqlite`, vanilla ES modules. No build step and no
 front-end framework. Product photos are downloaded once by `scripts/fetch-product-images.mjs`
@@ -104,15 +153,18 @@ Public:
 
 | Method | Path                              | Purpose                                |
 | ------ | --------------------------------- | -------------------------------------- |
+| GET    | `/api/config`                     | Store + payment provider status        |
 | GET    | `/api/products`                   | Catalogue (`q`, `category`, `sort`)    |
 | GET    | `/api/products/:id`               | Single product                         |
 | POST   | `/api/checkout`                   | Create order + payment intent          |
-| POST   | `/api/payments/:id/confirm-card`  | Confirm a card payment                 |
+| POST   | `/api/payments/:id/verify`        | Verify with the provider (return URL)  |
+| POST   | `/api/payments/:id/confirm-card`  | Confirm a sandbox card payment         |
 | POST   | `/api/payments/:id/3ds`           | Complete 3-D Secure                    |
 | POST   | `/api/payments/:id/mpesa`         | Send an STK push                       |
 | POST   | `/api/payments/:id/mpesa/complete`| Complete the STK push                  |
 | GET    | `/api/payments/:id`               | Payment status                         |
 | GET    | `/api/orders/:number?email=`      | Order + payment for tracking           |
+| POST   | `/api/webhooks/paystack`          | Signed provider webhook                |
 
 Admin (Bearer token from `/api/admin/login`):
 
@@ -134,6 +186,8 @@ Admin (Bearer token from `/api/admin/login`):
 | GET    | `/api/admin/export/payments.csv`      | Payments CSV (`?token=`)         |
 | GET    | `/api/admin/export/refunds.csv`       | Refunds CSV (`?token=`)          |
 | POST   | `/api/admin/simulate-payment`         | Create a test charge for demos   |
+| GET    | `/api/admin/provider`                 | Provider mode, URLs, env status  |
+| POST   | `/api/admin/provider/test`            | Call the provider's balance API  |
 
 Spreadsheet exports are also available offline: `npm run export` writes
 `exports/payments.csv` and `exports/refunds.csv`.
@@ -151,7 +205,11 @@ owners.
 
 ## Security notes
 
-- Demo only. Never use it to process real payments.
-- Card numbers are validated and discarded; only brand and last four digits are persisted.
-- Admin routes require a session token; the demo credentials and keys are printed in the UI.
+- Sandbox mode is a demo. With Paystack keys the store processes real money, so rotate keys, set
+  `PUBLIC_URL`, and keep `.env` out of version control (it is git-ignored).
+- Webhooks are authenticated with the HMAC SHA-512 signature over the raw request body; unsigned
+  or tampered deliveries are rejected with 401.
+- Card numbers are entered on Paystack's hosted page. In sandbox mode they are validated and
+  discarded; only brand and last four digits are ever persisted.
+- Admin routes require a session token; the demo credentials are printed in the UI.
 - Refunds, payouts and order changes are server-side validated, not just hidden in the UI.
