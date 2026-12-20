@@ -12,6 +12,7 @@ const state = {
   events: [],
   filters: { paymentStatus: 'all', paymentMethod: 'all', paymentQ: '', orderStatus: 'all', orderQ: '' },
   sse: null,
+  session: null,
   drawerPayment: null,
   ledger: { rows: [], live: true, queue: [], received: 0 },
 };
@@ -44,10 +45,11 @@ const methodCell = (p) => {
 /* ------------------------------ boot & auth ------------------------------ */
 
 async function init() {
-  if (!token.get()) return renderLogin();
+  // The HttpOnly cookie restores the session; the token is never persisted.
   try {
     const me = await api('/api/admin/me');
     state.merchant = me.merchant;
+    state.session = me.session;
   } catch {
     token.clear();
     return renderLogin();
@@ -123,6 +125,10 @@ function renderShell() {
           <a href="#/customers" data-route="customers">${icon('user', 16)} Customers</a>
           <a href="#/developers" data-route="developers">${icon('code', 16)} Developers</a>
         </nav>
+        <div class="sidebar__label" style="margin-top:14px">Trust</div>
+        <nav class="nav">
+          <a href="#/security" data-route="security">${icon('shield', 16)} Security</a>
+        </nav>
         <div class="sidebar__bottom">
           <div class="sidebar__user"><span class="dot"></span>${escapeHtml(m.email)}</div>
           <a class="sidebar__link" href="/" target="_blank" rel="noopener">${icon('external', 15)} View storefront</a>
@@ -158,6 +164,7 @@ const TITLES = {
   orders: ['Orders', 'Fulfilment status for paid and pending orders'],
   customers: ['Customers', 'Who is buying, and how much they spend'],
   developers: ['Developers', 'API keys, webhooks and event delivery'],
+  security: ['Security', 'Sessions, audit trail and hardening posture'],
 };
 
 function currentRoute() {
@@ -186,6 +193,7 @@ async function renderRoute() {
     if (route === 'orders') await renderOrders();
     if (route === 'customers') await renderCustomers();
     if (route === 'developers') await renderDevelopers();
+    if (route === 'security') await renderSecurity();
   } catch (error) {
     content.innerHTML = `<div class="panel empty"><b>Could not load this page</b>${escapeHtml(error.message)}</div>`;
     if (error.status === 401) { token.clear(); renderLogin(); }
@@ -471,7 +479,7 @@ async function renderOrders() {
             <td class="t-right">${num(o.item_count)}</td>
             <td class="t-right strong">${money(o.total)}</td>
             <td>${o.payment_status ? pill(o.payment_status) : '<span class="muted">—</span>'}</td>
-            <td onclick="event.stopPropagation()">
+            <td>
               <select data-action="order-status" data-id="${o.id}" style="border:1px solid var(--line);border-radius:7px;padding:4px 6px;font-size:11.5px;background:#fff">
                 ${ORDER_STATUSES.map((s) => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}
               </select>
@@ -560,6 +568,141 @@ async function renderPayouts() {
         </div>
       </div>
     </div>`;
+}
+
+/* ------------------------------ security ------------------------------ */
+
+const OUTCOME_STYLES = { success: 'green', denied: 'amber', blocked: 'red', failed: 'red' };
+const outcomePill = (outcome) => `<span class="pill pill--${OUTCOME_STYLES[outcome] || 'grey'}">${escapeHtml(outcome)}</span>`;
+
+const deviceLabel = (ua) => {
+  const text = String(ua || '');
+  const browser = /Edg\//.test(text) ? 'Edge'
+    : /OPR\//.test(text) ? 'Opera'
+      : /Chrome\//.test(text) ? 'Chrome'
+        : /Firefox\//.test(text) ? 'Firefox'
+          : /Safari\//.test(text) ? 'Safari'
+            : /curl/i.test(text) ? 'curl'
+              : /node/i.test(text) ? 'Node client' : 'Client';
+  const os = /Windows/.test(text) ? 'Windows'
+    : /Mac OS X/.test(text) ? 'macOS'
+      : /Android/.test(text) ? 'Android'
+        : /iPhone|iPad/.test(text) ? 'iOS'
+          : /Linux/.test(text) ? 'Linux' : '';
+  return [browser, os].filter(Boolean).join(' · ');
+};
+
+async function renderSecurity() {
+  const [data, log] = await Promise.all([
+    api('/api/admin/security'),
+    api('/api/admin/security/audit?limit=60'),
+  ]);
+  const { posture, sessions, limits } = data;
+  const content = document.getElementById('content');
+  const passing = posture.checks.filter((c) => c.ok).length;
+
+  content.innerHTML = `
+    <div class="kpis">
+      <div class="kpi kpi--accent">
+        <div class="kpi__label">${icon('shield', 13)} Posture score</div>
+        <div class="kpi__value">${posture.score}%</div>
+        <div class="kpi__sub"><b>${passing}/${posture.checks.length}</b> controls passing</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${icon('user', 13)} Active sessions</div>
+        <div class="kpi__value">${sessions.length}</div>
+        <div class="kpi__sub">${sessions.filter((s) => s.current).length} current device</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${icon('clock', 13)} Audit entries</div>
+        <div class="kpi__value">${num(data.audit_count)}</div>
+        <div class="kpi__sub">Every privileged action is recorded</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi__label">${icon('alert', 13)} Blocked events</div>
+        <div class="kpi__value">${num(data.blocked_count)}</div>
+        <div class="kpi__sub">Denied logins, CSRF and rate limits</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel__head"><h3>Hardening checklist</h3><span class="muted tiny" style="margin-left:auto">live</span></div>
+        <ul class="posture">
+          ${posture.checks.map((check) => `
+            <li class="posture__row ${check.ok ? 'is-ok' : 'is-warn'}">
+              <span class="posture__mark">${icon(check.ok ? 'check' : 'alert', 13)}</span>
+              <div>
+                <b>${escapeHtml(check.label)}</b>
+                <span>${escapeHtml(check.detail)}</span>
+                ${!check.ok && check.hint ? `<em>${escapeHtml(check.hint)}</em>` : ''}
+              </div>
+            </li>`).join('')}
+        </ul>
+      </section>
+      <section class="panel">
+        <div class="panel__head"><h3>Limits in force</h3></div>
+        <div class="limits">
+          <div><span>Sign-in attempts</span><b>${limits.login_per_minute} / min · lockout after ${limits.lockout_after_failures}</b></div>
+          <div><span>Lockout duration</span><b>${limits.lockout_minutes} minutes</b></div>
+          <div><span>Public API budget</span><b>${limits.api_per_minute} / min / IP</b></div>
+          <div><span>Admin API budget</span><b>${limits.admin_per_minute} / min / IP</b></div>
+          <div><span>Session lifetime</span><b>${limits.session_hours} hours</b></div>
+          <div><span>Idle timeout</span><b>${limits.idle_minutes} minutes</b></div>
+          <div><span>Password storage</span><b>scrypt · N=16384</b></div>
+          <div><span>Session storage</span><b>SHA-256 digest only</b></div>
+        </div>
+        <p class="muted tiny" style="margin-top:14px">The browser holds an HttpOnly, SameSite=Strict cookie — never the token itself. Cross-site writes are rejected on origin, and every privileged route writes to the audit trail.</p>
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h3>Active sessions</h3>
+        <button class="btn btn--ghost btn--sm" style="margin-left:auto" data-action="revoke-others">${icon('logout', 13)} Sign out others</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Device</th><th>IP</th><th>Started</th><th>Last seen</th><th>Expires</th><th></th></tr></thead>
+          <tbody>
+            ${sessions.map((session) => `
+              <tr>
+                <td><div class="cell-main">${escapeHtml(deviceLabel(session.device))} ${session.current ? '<span class="pill pill--green pill--plain">This device</span>' : ''}</div><div class="cell-sub mono">${escapeHtml(session.id || '')}</div></td>
+                <td class="mono">${escapeHtml(session.ip || '—')}</td>
+                <td class="muted">${dateTime(session.created_at)}</td>
+                <td class="muted">${timeAgo(session.last_seen_at)}</td>
+                <td class="muted">${session.expires_at ? dateTime(session.expires_at) : '—'}</td>
+                <td class="t-right">${session.current
+                  ? '<span class="muted tiny">current</span>'
+                  : `<button class="btn btn--ghost btn--sm" data-action="revoke-session" data-id="${escapeHtml(session.id)}">Revoke</button>`}</td>
+              </tr>`).join('') || '<tr><td colspan="6" class="muted">No active sessions.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <h3>Audit trail</h3>
+        <button class="btn btn--ghost btn--sm" style="margin-left:auto" data-action="security-refresh">${icon('refresh', 13)} Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table class="security-table">
+          <thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>IP</th><th>Outcome</th></tr></thead>
+          <tbody>
+            ${log.entries.map((entry) => `
+              <tr>
+                <td class="muted" title="${escapeHtml(dateTime(entry.at))}">${timeAgo(entry.at)}</td>
+                <td class="cell-main mono">${escapeHtml(entry.action)}</td>
+                <td>${escapeHtml(entry.actor || '—')}</td>
+                <td class="mono">${escapeHtml(entry.target || '—')}</td>
+                <td class="mono">${escapeHtml(entry.ip || '—')}</td>
+                <td>${outcomePill(entry.outcome)}</td>
+              </tr>`).join('') || '<tr><td colspan="6" class="muted">No audit entries yet.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
 }
 
 /* ------------------------------ developers ------------------------------ */
@@ -1025,7 +1168,8 @@ function closeDrawer() {
 
 function connectStream() {
   if (state.sse) state.sse.close();
-  const es = new EventSource(`/api/admin/stream?token=${encodeURIComponent(token.get())}`);
+  // Cookie-authenticated: no token in the URL, so nothing leaks through logs.
+  const es = new EventSource('/api/admin/stream');
   state.sse = es;
   es.addEventListener('hello', () => setLive(true));
   es.addEventListener('activity', (event) => {
@@ -1074,6 +1218,23 @@ document.addEventListener('click', async (event) => {
     location.reload();
     return;
   }
+  if (action === 'revoke-session') {
+    try {
+      await api(`/api/admin/security/sessions/${encodeURIComponent(target.dataset.id)}`, { method: 'DELETE' });
+      toast('Session revoked');
+      if (currentRoute() === 'security') renderSecurity();
+    } catch (error) { toast(error.message, 'error'); }
+    return;
+  }
+  if (action === 'revoke-others') {
+    try {
+      await api('/api/admin/security/sessions/revoke-others', { method: 'POST' });
+      toast('Signed out every other session');
+      if (currentRoute() === 'security') renderSecurity();
+    } catch (error) { toast(error.message, 'error'); }
+    return;
+  }
+  if (action === 'security-refresh') { renderRoute(); return; }
   if (action === 'range') {
     state.range = Number(target.dataset.days);
     renderRoute();
@@ -1109,7 +1270,7 @@ document.addEventListener('click', async (event) => {
   if (action === 'ledger-export' || action === 'ledger-export-refunds') {
     const kind = action === 'ledger-export' ? 'payments' : 'refunds';
     const link = document.createElement('a');
-    link.href = `/api/admin/export/${kind}.csv?token=${encodeURIComponent(token.get())}`;
+    link.href = `/api/admin/export/${kind}.csv`;
     link.download = '';
     document.body.appendChild(link);
     link.click();
@@ -1193,7 +1354,13 @@ document.addEventListener('submit', async (event) => {
       connectStream();
     } catch (error) {
       const box = document.getElementById('login-error');
-      if (box) { box.textContent = error.message; box.style.display = 'block'; }
+      if (box) {
+        const left = error.data?.attempts_left;
+        box.textContent = error.code === 'invalid_credentials' && typeof left === 'number'
+          ? `${error.message} ${left} attempt${left === 1 ? '' : 's'} left before a 15-minute lock.`
+          : error.message;
+        box.style.display = 'block';
+      }
       if (button) button.disabled = false;
     }
     return;

@@ -10,7 +10,8 @@
     "dev": "node --watch server/index.js",
     "reset": "node server/reset.js",
     "export": "node server/export-cli.js",
-    "fonts": "node scripts/fetch-fonts.mjs"
+    "fonts": "node scripts/fetch-fonts.mjs",
+    "hash-password": "node scripts/hash-password.mjs"
   },
   "engines": {
     "node": ">=22.5"

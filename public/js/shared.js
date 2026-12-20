@@ -40,10 +40,13 @@ export const statusLabel = (status) => ({
   delivered: 'Delivered', cancelled: 'Cancelled', paid: 'Paid',
 }[status] || status);
 
+// The session token lives in memory only; the browser is authenticated by an
+// HttpOnly, SameSite=Strict cookie so a script injection cannot exfiltrate it.
+let adminToken = '';
 export const token = {
-  get: () => localStorage.getItem('malipo.token') || '',
-  set: (value) => localStorage.setItem('malipo.token', value),
-  clear: () => localStorage.removeItem('malipo.token'),
+  get: () => adminToken,
+  set: (value) => { adminToken = String(value || ''); },
+  clear: () => { adminToken = ''; },
 };
 
 export async function api(path, options = {}) {
@@ -57,6 +60,7 @@ export async function api(path, options = {}) {
     const error = new Error(data?.error || `Request failed (${response.status})`);
     error.status = response.status;
     error.code = data?.code;
+    error.data = data;
     throw error;
   }
   return data;

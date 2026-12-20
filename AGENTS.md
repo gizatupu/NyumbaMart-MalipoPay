@@ -16,8 +16,10 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
 ## Layout
 
 - `server/index.js` — Express bootstrap and static hosting.
-- `server/api.js` — all REST routes. Admin auth middleware lives here; `sessions` is an in-memory
-  Set backed by the `sessions` table.
+- `server/api.js` — all REST routes. Admin auth middleware (`requireAdmin`) lives here; sessions
+  are rows in `sessions` keyed by a SHA-256 token digest.
+- `server/security.js` — headers/CSP, rate limiter, login lockout, scrypt password hashing,
+  session issue/lookup/revoke, audit writer, PII masks and the posture checklist.
 - `server/payments.js` — sandbox payment state machine, fees, ledger, refunds, payouts, SSE.
 - `server/providers/paystack.js` — Paystack client (initialize, verify, refund, balance, webhook
   signature). `server/providers/index.js` selects the provider from the environment at import time.
@@ -46,7 +48,7 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
   spreadsheet can upsert without another request.
 - The storefront uses hash routes: `#/`, `#/checkout`, `#/order/:number`, `#/track`.
   The dashboard uses `#/overview`, `#/payments`, `#/refunds`, `#/payouts`, `#/orders`,
-  `#/customers`, `#/developers`.
+  `#/customers`, `#/developers`, `#/security`.
 - Product data is a curated Jumia.co.ke snapshot (scraping is blocked by Cloudflare). Keep the
   `jumia_url` search links intact when editing the catalogue.
 - Product photos: `node scripts/fetch-product-images.mjs [--force] [id ...]` searches Wikimedia
@@ -66,7 +68,21 @@ processor with a merchant dashboard. Read `README.md` first for the feature tour
   `productArt()` otherwise; sizing lives in the "product photography" block at the end of
   `store.css`.
 - Admin demo credentials: `admin@nyumbamart.co.ke` / `malipo2026` (overridable with
-  `ADMIN_EMAIL` / `ADMIN_PASSWORD`).
+  `ADMIN_EMAIL` / `ADMIN_PASSWORD`; prefer `ADMIN_PASSWORD_HASH` from `npm run hash-password`).
+- Security invariants to keep when editing:
+  - `requireAdmin` accepts the `nyumba_admin` cookie (browser) or `Authorization: Bearer …`
+    (scripts). Query-string tokens were removed on purpose — do not reintroduce them.
+  - Cookie-authenticated unsafe requests must pass `originMatches(req)`; the global `/api`
+    middleware also rejects cross-origin writes. Webhooks are exempt (they are HMAC-signed).
+  - Never write the session token to `localStorage`; `shared.js` keeps it in memory and the
+    cookie is `HttpOnly`.
+  - Any new privileged route should call `audit({ action, actor: req.admin.email, req, target })`.
+  - Public responses must not leak customer PII: use `publicStatus()` for payments and
+    `maskEmail/maskPhone/maskAddress` for order tracking.
+  - Rate limits are per IP; keep `TRUST_PROXY` at 1 hop so `X-Forwarded-For` cannot be spoofed.
+  - Paystack webhook ids are deduplicated in `webhook_events`; keep `INSERT OR IGNORE` semantics.
+- Schema additions go in `migrate()` (`db.js`): `audit_log`, `webhook_events`, and the
+  `sid/last_seen_at/expires_at/ip/ua` columns on `sessions` all land there.
 - Payment provider: `GET /api/config` exposes `payment.{name,label,mode,hosted_checkout,public_key}`;
   the storefront keys its UI off `hosted_checkout`. With Paystack, the transaction reference is the
   order number, so `#/pay/return?reference=NYM-…` can verify without extra state.

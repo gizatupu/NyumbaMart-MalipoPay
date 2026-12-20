@@ -890,7 +890,7 @@ async function renderOrder(number) {
       <div class="success__actions">
         <a class="btn" href="#/">Continue shopping</a>
         <a class="btn btn--ghost" href="#/track" data-action="prefill-track" data-number="${escapeHtml(receipt.number)}" data-email="${escapeHtml(receipt.email)}">${icon('truck', 16)} Track this order</a>
-        <button class="btn btn--ghost" onclick="window.print()">${icon('download', 16)} Print receipt</button>
+        <button class="btn btn--ghost" data-action="print-receipt">${icon('download', 16)} Print receipt</button>
       </div>
     </div>`;
 }
@@ -1072,6 +1072,7 @@ document.addEventListener('click', async (event) => {
 
   switch (action) {
     case 'open-product': addProductClick(target); break;
+    case 'print-receipt': window.print(); break;
     case 'close-modal': if (event.target === target) closeModalAndReset(); break;
     case 'wish': {
       event.stopPropagation();

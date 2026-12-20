@@ -52,11 +52,20 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, object_id TEXT, payload TEXT, created_at TEXT
   );
   CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY, email TEXT, created_at TEXT
+    token TEXT PRIMARY KEY, email TEXT, created_at TEXT,
+    last_seen_at TEXT, expires_at TEXT, ip TEXT, ua TEXT
+  );
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, action TEXT, outcome TEXT,
+    actor TEXT, target TEXT, ip TEXT, ua TEXT, meta TEXT
+  );
+  CREATE TABLE IF NOT EXISTS webhook_events (
+    id TEXT PRIMARY KEY, provider TEXT, type TEXT, received_at TEXT
   );
   CREATE INDEX IF NOT EXISTS idx_payments_created ON payments(created_at);
   CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
   CREATE INDEX IF NOT EXISTS idx_ledger_created ON ledger(created_at);
+  CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);
 `);
 
 export const all = (sql, ...params) => db.prepare(sql).all(...params);
@@ -132,6 +141,16 @@ export const migrate = () => {
   addColumn('payments', 'access_code', 'TEXT');
   addColumn('refunds', 'provider', 'TEXT');
   addColumn('refunds', 'provider_ref', 'TEXT');
+  addColumn('sessions', 'sid', 'TEXT');
+  addColumn('sessions', 'last_seen_at', 'TEXT');
+  addColumn('sessions', 'expires_at', 'TEXT');
+  addColumn('sessions', 'ip', 'TEXT');
+  addColumn('sessions', 'ua', 'TEXT');
+  // Sessions now store a SHA-256 digest of the token, never the token itself.
+  db.exec("DELETE FROM sessions WHERE length(token) != 64");
+  // Keep the audit trail and webhook dedupe table bounded.
+  db.exec('DELETE FROM audit_log WHERE id NOT IN (SELECT id FROM audit_log ORDER BY id DESC LIMIT 5000)');
+  db.exec('DELETE FROM webhook_events WHERE rowid NOT IN (SELECT rowid FROM webhook_events ORDER BY rowid DESC LIMIT 5000)');
 };
 
 // Older databases predate the image columns; keep them in sync with the catalog.
@@ -271,8 +290,6 @@ const seedHistory = () => {
     addEvent('payout.paid', payoutId, { id: payoutId, amount, status: 'paid' }, at);
   }
 
-  run(`INSERT INTO sessions (token, email, created_at) VALUES (?, ?, ?)`,
-    'demo-session-token', 'admin@nyumbamart.co.ke', nowIso());
 };
 
 export const seedIfEmpty = () => {

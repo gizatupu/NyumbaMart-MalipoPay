@@ -8,9 +8,20 @@ import {
 } from './payments.js';
 import { ledgerRows, ledgerRow, ledgerTotals, paymentsCsv, refundsCsv } from './ledger.js';
 import { provider, providerSummary } from './providers/index.js';
+import {
+  audit, burnPasswordCheck, cleanText, clearLoginFailures, clearedSessionCookie, clientIp,
+  createSession, findSession, hashPassword, listSessions, loginLock, maskAddress, maskEmail,
+  maskPhone, noteLoginFailure, originMatches, rateLimit, readCookie,
+  revokeSessionBySid, securityPosture, SESSION_COOKIE, SESSION_TTL_MS,
+  sessionCookie, touchSession, verifyPassword,
+} from './security.js';
 
 export const app = express();
-app.set('trust proxy', true);
+app.disable('x-powered-by');
+// One hop of reverse proxy in front of the app. A larger or wildcard trust
+// setting would let a client spoof its address through X-Forwarded-For and
+// dodge the per-IP rate limits.
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
 
 const publicBaseUrl = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
 
@@ -60,18 +71,46 @@ const handlePaystackEvent = (event) => {
   }
 };
 
-app.post('/api/webhooks/paystack', express.raw({ type: '*/*' }), (req, res) => {
-  if (!provider) return res.status(503).json({ error: 'Paystack is not configured on this deployment.' });
-  if (!provider.verifySignature(req.body, req.get('x-paystack-signature'))) {
-    return res.status(401).json({ error: 'Invalid webhook signature.' });
+app.post('/api/webhooks/paystack',
+  rateLimit({ windowMs: 60_000, max: 120, scope: 'webhook' }),
+  express.raw({ type: '*/*' }),
+  (req, res) => {
+    if (!provider) return res.status(503).json({ error: 'Paystack is not configured on this deployment.' });
+    if (!provider.verifySignature(req.body, req.get('x-paystack-signature'))) {
+      audit({ action: 'webhook.signature', outcome: 'denied', req, target: 'paystack', meta: { bytes: req.body?.length || 0 } });
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
+    let event;
+    try { event = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).json({ error: 'Malformed payload.' }); }
+
+    // Replays are acknowledged but never applied twice.
+    const key = `paystack:${event?.event || 'unknown'}:${event?.data?.id ?? 'none'}`;
+    const inserted = run('INSERT OR IGNORE INTO webhook_events (id, provider, type, received_at) VALUES (?, ?, ?, ?)',
+      key, 'paystack', String(event?.event || 'unknown'), nowIso());
+    if (!inserted.changes) {
+      audit({ action: 'webhook.replay', outcome: 'blocked', req, target: key });
+      return res.sendStatus(200);
+    }
+    res.sendStatus(200);
+    try { handlePaystackEvent(event); } catch (error) { console.error('paystack webhook failed', error); }
+  });
+
+app.use(express.json({ limit: '100kb', strict: true }));
+
+/* Cross-site writes are refused outright; the cookie is SameSite=Strict as well. */
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (req.path.startsWith('/webhooks/')) return next();
+  const origin = req.get('origin');
+  if (origin && !originMatches(req)) {
+    audit({ action: 'csrf.blocked', outcome: 'blocked', req, target: req.path });
+    return res.status(403).json({ error: 'Cross-origin request blocked.', code: 'origin_mismatch' });
   }
-  let event;
-  try { event = JSON.parse(req.body.toString('utf8')); } catch { return res.status(400).json({ error: 'Malformed payload.' }); }
-  res.sendStatus(200);
-  try { handlePaystackEvent(event); } catch (error) { console.error('paystack webhook failed', error); }
+  next();
 });
 
-app.use(express.json({ limit: '200kb' }));
+app.use('/api', rateLimit({ windowMs: 60_000, max: 300, scope: 'api' }));
+app.use('/api/admin', rateLimit({ windowMs: 60_000, max: 600, scope: 'admin' }));
 
 /* ------------------------------ public config ------------------------------ */
 
@@ -213,7 +252,9 @@ const startHostedCheckout = async (req, order, payment) => {
   });
 };
 
-app.post('/api/checkout', async (req, res) => {
+app.post('/api/checkout',
+  rateLimit({ windowMs: 60_000, max: 10, scope: 'checkout', message: 'Too many checkout attempts. Please wait a moment.' }),
+  async (req, res) => {
   const result = placeOrder(req.body || {});
   if (result.error) return res.status(result.error.status).json({ error: result.error.message });
 
@@ -240,7 +281,9 @@ app.post('/api/checkout', async (req, res) => {
   });
 });
 
-app.post('/api/orders/:id/payment', async (req, res) => {
+app.post('/api/orders/:id/payment',
+  rateLimit({ windowMs: 60_000, max: 10, scope: 'checkout' }),
+  async (req, res) => {
   const order = get('SELECT * FROM orders WHERE id = ?', req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   if (order.status !== 'pending' && order.status !== 'failed') {
@@ -264,12 +307,14 @@ app.post('/api/orders/:id/payment', async (req, res) => {
   res.status(201).json({ order, payment, provider: providerSummary() });
 });
 
-app.post('/api/payments/:id/verify', async (req, res) => {
+app.post('/api/payments/:id/verify',
+  rateLimit({ windowMs: 60_000, max: 60, scope: 'payment-action' }),
+  async (req, res) => {
   const payment = get('SELECT * FROM payments WHERE id = ?', req.params.id);
   if (!payment) return res.status(404).json({ error: 'Payment not found' });
 
   if (!provider || payment.provider !== provider.name) {
-    return res.json({ payment: getPayment(payment.id), verified: false, mode: 'sandbox' });
+    return res.json({ payment: publicStatus(getPayment(payment.id)), verified: false, mode: 'sandbox' });
   }
 
   try {
@@ -283,21 +328,27 @@ app.post('/api/payments/:id/verify', async (req, res) => {
         last4: auth.last4 || null,
         receipt: auth.receipt_number || tx.receipt_number || null,
       });
-      return res.json({ payment: updated, verified: true, provider: { status: tx.status, channel: tx.channel, gateway: tx.gateway_response } });
+      return res.json({ payment: publicStatus(updated), verified: true, provider: { status: tx.status, channel: tx.channel, gateway: tx.gateway_response } });
     }
 
     if (['failed', 'abandoned', 'reversed'].includes(tx.status)) {
       const failed = failCharge(payment.id,
         tx.gateway_response?.split(' ')[0]?.toLowerCase() || 'payment_failed',
         tx.gateway_response || 'The payment did not complete.');
-      return res.json({ payment: failed, verified: true, provider: { status: tx.status, gateway: tx.gateway_response } });
+      return res.json({ payment: publicStatus(failed), verified: true, provider: { status: tx.status, gateway: tx.gateway_response } });
     }
 
-    return res.json({ payment: getPayment(payment.id), verified: false, provider: { status: tx.status } });
+    return res.json({ payment: publicStatus(getPayment(payment.id)), verified: false, provider: { status: tx.status } });
   } catch (error) {
     return res.status(error.status || 502).json({ error: error.message, code: error.code });
   }
 });
+
+const publicStatus = (payment) => {
+  if (!payment) return null;
+  const { customer_name, customer_email, description, metadata, ...safe } = payment;
+  return safe;
+};
 
 const payAction = (fn) => (req, res) => {
   const result = fn(req.params.id, req.body || {});
@@ -311,14 +362,18 @@ app.post('/api/payments/:id/3ds', payAction((id, body) => ({ payment: complete3d
 app.post('/api/payments/:id/mpesa', payAction((id, body) => startMpesa(id, body.phone)));
 app.post('/api/payments/:id/mpesa/complete', payAction((id) => ({ payment: completeMpesa(id) })));
 
-app.get('/api/payments/:id', (req, res) => {
-  const payment = getPayment(req.params.id);
-  if (!payment) return res.status(404).json({ error: 'Payment not found' });
-  const order = payment.order_id ? get('SELECT number, status, total FROM orders WHERE id = ?', payment.order_id) : null;
-  res.json({ payment, order });
-});
+app.get('/api/payments/:id',
+  rateLimit({ windowMs: 60_000, max: 120, scope: 'payment-read' }),
+  (req, res) => {
+    const payment = getPayment(req.params.id);
+    if (!payment) return res.status(404).json({ error: 'Payment not found' });
+    const order = payment.order_id ? get('SELECT number, status, total FROM orders WHERE id = ?', payment.order_id) : null;
+    res.json({ payment: publicStatus(payment), order });
+  });
 
-app.get('/api/orders/:number', (req, res) => {
+app.get('/api/orders/:number',
+  rateLimit({ windowMs: 60_000, max: 20, scope: 'track' }),
+  (req, res) => {
   const order = get('SELECT * FROM orders WHERE number = ?', req.params.number);
   if (!order) return res.status(404).json({ error: 'We could not find an order with that number.' });
   if (String(req.query.email || '').toLowerCase() !== String(order.email).toLowerCase()) {
@@ -329,6 +384,10 @@ app.get('/api/orders/:number', (req, res) => {
   res.json({
     order: {
       ...order,
+      email: maskEmail(order.email),
+      phone: maskPhone(order.phone),
+      address: maskAddress(order.address),
+      notes: order.notes ? cleanText(order.notes, 120) : order.notes,
       items,
       payment: payment && {
         id: payment.id, status: payment.status, method: payment.method, amount: payment.amount,
@@ -341,14 +400,10 @@ app.get('/api/orders/:number', (req, res) => {
 
 /* ----------------------------- admin auth ----------------------------- */
 
-const sessions = new Set(all('SELECT token FROM sessions').map((r) => r.token));
+const MERCHANT = { name: 'NyumbaMart Ltd', email: ADMIN_EMAIL, id: 'acct_nyumba_ke' };
 
-const requireAdmin = (req, res, next) => {
-  const header = req.get('authorization') || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : req.query.token;
-  if (!token || !sessions.has(token)) return res.status(401).json({ error: 'Sign in to continue.' });
-  next();
-};
+// Passwords are compared against a scrypt digest, never the plaintext env var.
+const ADMIN_PASSWORD_HASH = process.env.ADMIN_PASSWORD_HASH || hashPassword(ADMIN_PASSWORD);
 
 const safeEqual = (a, b) => {
   const ba = Buffer.from(String(a));
@@ -356,26 +411,149 @@ const safeEqual = (a, b) => {
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
 };
 
-app.post('/api/admin/login', (req, res) => {
-  const { email = '', password = '' } = req.body || {};
-  if (!safeEqual(String(email).trim().toLowerCase(), ADMIN_EMAIL) || !safeEqual(password, ADMIN_PASSWORD)) {
-    return res.status(401).json({ error: 'Wrong email or password. Use the demo credentials shown below.' });
+const requireAdmin = (req, res, next) => {
+  const header = req.get('authorization') || '';
+  const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const cookie = readCookie(req, SESSION_COOKIE);
+  const session = findSession(bearer || cookie);
+  if (!session) {
+    if (cookie && !bearer) res.setHeader('Set-Cookie', clearedSessionCookie(req));
+    return res.status(401).json({ error: 'Sign in to continue.', code: 'unauthenticated' });
   }
-  const token = `adm_${crypto.randomBytes(24).toString('hex')}`;
-  run('INSERT INTO sessions (token, email, created_at) VALUES (?, ?, ?)', token, ADMIN_EMAIL, nowIso());
-  sessions.add(token);
-  res.json({ token, merchant: { name: 'NyumbaMart Ltd', email: ADMIN_EMAIL, id: 'acct_nyumba_ke' } });
+  // A cookie-authenticated write must originate from this host (defence in depth
+  // on top of SameSite=Strict).
+  if (!bearer && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !originMatches(req)) {
+    audit({ action: 'csrf.blocked', outcome: 'blocked', actor: session.email, req, target: req.path });
+    return res.status(403).json({ error: 'Cross-site request blocked.', code: 'origin_mismatch' });
+  }
+  touchSession(session);
+  req.admin = { email: session.email, sid: session.sid, via: bearer ? 'token' : 'cookie' };
+  next();
+};
+
+const loginLimiter = rateLimit({
+  windowMs: 60_000, max: 5, scope: 'login',
+  key: (req) => clientIp(req),
+  message: 'Too many sign-in attempts from this address. Wait a minute and try again.',
+});
+
+app.post('/api/admin/login', loginLimiter, (req, res) => {
+  const email = cleanText(req.body?.email, 160).toLowerCase();
+  const password = String(req.body?.password || '').slice(0, 200);
+
+  const lock = loginLock(req, email);
+  if (lock.locked) {
+    audit({ action: 'admin.login', outcome: 'blocked', actor: email, req, meta: { reason: 'locked' } });
+    res.setHeader('Retry-After', String(lock.retryAfter));
+    return res.status(429).json({
+      error: `Too many failed attempts. Try again in ${Math.ceil(lock.retryAfter / 60)} minutes.`,
+      code: 'locked', retry_after: lock.retryAfter,
+    });
+  }
+
+  const emailOk = safeEqual(email, ADMIN_EMAIL.toLowerCase());
+  const passwordOk = verifyPassword(password, ADMIN_PASSWORD_HASH);
+  if (!emailOk) burnPasswordCheck(password);
+
+  if (!email || !password || !emailOk || !passwordOk) {
+    const state = noteLoginFailure(lock.key);
+    audit({
+      action: 'admin.login', outcome: 'denied', actor: email || 'unknown', req,
+      meta: { attempts: state.attempts, locked: state.locked },
+    });
+    if (state.locked) {
+      res.setHeader('Retry-After', '900');
+      return res.status(429).json({
+        error: 'Too many failed attempts. The account is locked for 15 minutes.',
+        code: 'locked', retry_after: 900,
+      });
+    }
+    return res.status(401).json({
+      error: 'Wrong email or password.',
+      code: 'invalid_credentials',
+      attempts_left: Math.max(0, 5 - state.attempts),
+    });
+  }
+
+  clearLoginFailures(lock.key);
+  const token = createSession(req, ADMIN_EMAIL);
+  audit({ action: 'admin.login', outcome: 'success', actor: ADMIN_EMAIL, req, meta: { via: 'password' } });
+  res.setHeader('Set-Cookie', sessionCookie(req, token, Math.floor(SESSION_TTL_MS / 1000)));
+  res.json({
+    token,
+    expires_in: Math.floor(SESSION_TTL_MS / 1000),
+    merchant: MERCHANT,
+  });
 });
 
 app.post('/api/admin/logout', requireAdmin, (req, res) => {
-  const token = (req.get('authorization') || '').slice(7);
-  sessions.delete(token);
-  run('DELETE FROM sessions WHERE token = ?', token);
+  revokeSessionBySid(req.admin.sid);
+  audit({ action: 'admin.logout', actor: req.admin.email, req });
+  res.setHeader('Set-Cookie', clearedSessionCookie(req));
   res.json({ ok: true });
 });
 
 app.get('/api/admin/me', requireAdmin, (req, res) => {
-  res.json({ merchant: { name: 'NyumbaMart Ltd', email: ADMIN_EMAIL, id: 'acct_nyumba_ke' } });
+  res.json({ merchant: MERCHANT, session: { id: req.admin.sid, via: req.admin.via } });
+});
+
+/* --------------------------- security console --------------------------- */
+
+const sessionView = (req) => (row) => ({
+  id: row.sid,
+  email: row.email,
+  created_at: row.created_at,
+  last_seen_at: row.last_seen_at,
+  expires_at: row.expires_at,
+  ip: row.ip,
+  device: String(row.ua || '').slice(0, 80) || 'Unknown client',
+  current: row.sid === req.admin.sid,
+});
+
+app.get('/api/admin/security', requireAdmin, (req, res) => {
+  const sessions = listSessions().filter((s) => s.sid).map(sessionView(req));
+  res.json({
+    posture: securityPosture({ provider, publicUrl: publicBaseUrl(req) }),
+    sessions,
+    limits: {
+      login_per_minute: 5,
+      api_per_minute: 300,
+      admin_per_minute: 600,
+      lockout_after_failures: 5,
+      lockout_minutes: 15,
+      session_hours: 8,
+      idle_minutes: 30,
+    },
+    audit_count: get('SELECT COUNT(*) AS n FROM audit_log').n,
+    blocked_count: get("SELECT COUNT(*) AS n FROM audit_log WHERE outcome != 'success'").n,
+  });
+});
+
+app.get('/api/admin/security/audit', requireAdmin, (req, res) => {
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 80));
+  const outcome = cleanText(req.query.outcome, 20);
+  const rows = outcome && outcome !== 'all'
+    ? all('SELECT * FROM audit_log WHERE outcome = ? ORDER BY id DESC LIMIT ?', outcome, limit)
+    : all('SELECT * FROM audit_log ORDER BY id DESC LIMIT ?', limit);
+  res.json({
+    entries: rows.map((row) => ({
+      ...row,
+      meta: row.meta ? (() => { try { return JSON.parse(row.meta); } catch { return null; } })() : null,
+    })),
+  });
+});
+
+app.delete('/api/admin/security/sessions/:sid', requireAdmin, (req, res) => {
+  revokeSessionBySid(req.params.sid);
+  audit({ action: 'session.revoke', actor: req.admin.email, req, target: req.params.sid });
+  res.json({ ok: true, sessions: listSessions().filter((s) => s.sid).map(sessionView(req)) });
+});
+
+app.post('/api/admin/security/sessions/revoke-others', requireAdmin, (req, res) => {
+  const keep = get('SELECT token FROM sessions WHERE sid = ?', req.admin.sid);
+  if (keep) run('DELETE FROM sessions WHERE token != ?', keep.token);
+  audit({ action: 'session.revoke_others', actor: req.admin.email, req });
+  res.json({ ok: true, sessions: listSessions().filter((s) => s.sid).map(sessionView(req)) });
 });
 
 /* ----------------------------- admin data ----------------------------- */
@@ -503,6 +681,10 @@ app.post('/api/admin/payments/:id/refunds', requireAdmin, async (req, res) => {
     status: providerRefund && providerRefund.status !== 'processed' ? 'pending' : 'succeeded',
   });
   if (result.error) return res.status(result.error.status || 400).json({ error: result.error.message });
+  audit({
+    action: 'refund.issue', actor: req.admin.email, req, target: req.params.id,
+    meta: { amount: result.refund?.amount ?? amount, reason: reason || null, via: providerRefund ? 'provider' : 'sandbox' },
+  });
   res.status(201).json({ ...result, provider_refund: providerRefund });
 });
 
@@ -532,8 +714,10 @@ app.post('/api/admin/provider/test', requireAdmin, async (req, res) => {
   }
   try {
     const balances = await provider.balance();
+    audit({ action: 'provider.test', actor: req.admin.email, req, target: provider.name, meta: { ok: true } });
     res.json({ ok: true, mode: provider.mode, balances });
   } catch (error) {
+    audit({ action: 'provider.test', outcome: 'failed', actor: req.admin.email, req, target: provider.name, meta: { error: error.message } });
     res.status(502).json({ ok: false, mode: provider.mode, message: error.message, code: error.code });
   }
 });
@@ -584,6 +768,7 @@ app.patch('/api/admin/orders/:id', requireAdmin, (req, res) => {
   const order = get('SELECT * FROM orders WHERE id = ?', req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
   run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', status, nowIso(), order.id);
+  audit({ action: 'order.status', actor: req.admin.email, req, target: order.number, meta: { from: order.status, to: status } });
   res.json({ order: get('SELECT * FROM orders WHERE id = ?', order.id) });
 });
 
@@ -608,6 +793,7 @@ app.post('/api/admin/payouts', requireAdmin, (req, res) => {
   const amount = req.body?.amount_kes ? Math.round(Number(req.body.amount_kes) * 100) : undefined;
   const result = createPayout(amount);
   if (result.error) return res.status(result.error.status || 400).json({ error: result.error.message });
+  audit({ action: 'payout.create', actor: req.admin.email, req, target: result.payout?.id, meta: { amount } });
   res.status(201).json(result);
 });
 
@@ -628,6 +814,7 @@ app.get('/api/admin/ledger/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/export/payments.csv', requireAdmin, (req, res) => {
+  audit({ action: 'export.payments', actor: req.admin.email, req });
   const csv = paymentsCsv({ status: req.query.status, method: req.query.method, q: req.query.q });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="nyumbamart-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -635,6 +822,7 @@ app.get('/api/admin/export/payments.csv', requireAdmin, (req, res) => {
 });
 
 app.get('/api/admin/export/refunds.csv', requireAdmin, (req, res) => {
+  audit({ action: 'export.refunds', actor: req.admin.email, req });
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="nyumbamart-refunds-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(`\uFEFF${refundsCsv()}`);
@@ -680,6 +868,7 @@ app.post('/api/admin/simulate-payment', requireAdmin, (req, res) => {
     completeMpesa(result.payment.id);
   }
 
+  audit({ action: 'payment.simulate', actor: req.admin.email, req, target: result.payment.id, meta: { method } });
   res.status(201).json({ ok: true, order: result.order, payment: getPayment(result.payment.id) });
 });
 

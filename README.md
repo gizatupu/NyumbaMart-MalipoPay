@@ -203,13 +203,54 @@ links to its Jumia search listing so prices can be re-checked.
 This is a demo project and is not affiliated with Jumia. Product names and brands belong to their
 owners.
 
-## Security notes
+## Security
 
-- Sandbox mode is a demo. With Paystack keys the store processes real money, so rotate keys, set
-  `PUBLIC_URL`, and keep `.env` out of version control (it is git-ignored).
-- Webhooks are authenticated with the HMAC SHA-512 signature over the raw request body; unsigned
-  or tampered deliveries are rejected with 401.
+The dashboard has a **Security** tab (Trust → Security) showing the live posture score, active
+sessions with IP and device, and the audit trail. Everything below is enforced server-side.
+
+**Authentication**
+
+- Passwords are verified against a scrypt digest (`N=16384, r=8, p=1`), never compared to the
+  plaintext env var. Set `ADMIN_PASSWORD_HASH` (from `npm run hash-password '<password>'`) to
+  avoid keeping the plaintext anywhere; `ADMIN_PASSWORD` is hashed at boot as a fallback.
+- Five failed sign-ins for the same address and email lock that pair for 15 minutes, and the
+  login route is capped at 5 requests per minute per IP. Unknown emails still pay the scrypt cost,
+  so response time does not reveal whether the account exists.
+- Sessions are 256-bit tokens stored as SHA-256 digests. They expire after 8 hours, sign out
+  after 30 minutes idle, and can be revoked individually or all at once from the Security tab.
+- The browser authenticates with an `HttpOnly; SameSite=Strict` cookie (`Secure` over TLS). The
+  token is never written to `localStorage`, so a script injection cannot read it, and it never
+  appears in a URL.
+
+**Requests**
+
+- Strict CSP (`script-src 'self'`, no inline scripts), `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy`, COOP/CORP, and HSTS whenever the request is over TLS.
+- API responses are `no-store` and carry an `X-Request-Id`; 500s return a reference code instead
+  of a stack trace.
+- State-changing requests must come from the same origin (Origin/Referer check) on top of the
+  SameSite cookie. Cross-site writes are logged and rejected with 403.
+- Rate limits: 10 checkouts/min, 20 order lookups/min, 60 payment actions/min, 120 webhooks/min,
+  300 public API calls/min and 600 admin calls/min per IP. The proxy hop is pinned to one
+  (`TRUST_PROXY`) so a client cannot spoof `X-Forwarded-For` to dodge the limits.
+- JSON bodies are capped at 100 kB and must be objects; control characters are stripped from
+  free-text fields.
+
+**Money and data**
+
+- Paystack webhooks are verified with HMAC SHA-512 over the raw body; replayed events are
+  acknowledged but never applied twice (deduplicated in `webhook_events`).
+- Public order tracking returns masked email, phone and address, and only when the email matches.
+  The public payment endpoint no longer exposes customer name, email or description.
 - Card numbers are entered on Paystack's hosted page. In sandbox mode they are validated and
   discarded; only brand and last four digits are ever persisted.
-- Admin routes require a session token; the demo credentials are printed in the UI.
-- Refunds, payouts and order changes are server-side validated, not just hidden in the UI.
+- Refunds, payouts and order changes are validated server-side, not just hidden in the UI, and
+  every one of them writes an audit row (actor, target, IP, user agent, outcome).
+
+**Before going live**
+
+1. `npm run hash-password 'a long unique password'` → put the result in `ADMIN_PASSWORD_HASH`.
+2. Serve over HTTPS and set `PUBLIC_URL=https://…` so cookies get the `Secure` flag and HSTS is sent.
+3. Rotate Paystack keys, keep `.env` out of version control, and point the webhook at
+   `/api/webhooks/paystack`.
+4. Check the Security tab: the posture score should read 100%.
